@@ -69,12 +69,17 @@ export class Sheet {
     if (area < 1e-10) return
     normal.divideScalar(area)
     if (h && normal.dot(h) < 0) normal.negate()
-    const origin = basis ? basis.origin : pts[0]!
+    // A basis is given in the same frame as `points`, so it moves with them.
+    const origin = basis ? (this.matrix ? basis.origin.clone().applyMatrix4(this.matrix) : basis.origin) : pts[0]!
     const t = scratchT.set(0, 0, 0)
     const b = scratchB.set(0, 0, 0)
     if (basis) {
       t.copy(basis.u)
       b.copy(basis.v)
+      if (this.matrix) {
+        t.transformDirection(this.matrix)
+        b.transformDirection(this.matrix)
+      }
     } else {
       for (let i = 1; i < n; i++) {
         t.subVectors(pts[i]!, origin)
@@ -189,7 +194,9 @@ export function sweep(
         const hint = s.multiplyScalar(db).addScaledVector(o, -da)
         const a0 = rows[k]![i]!
         const a1 = rows[k]![i + 1]!
-        sheet.quad(a0, a1, rows[k + 1]![i + 1]!, rows[k + 1]![i]!, hint, u, v0)
+        // Start on the edge across the profile: u runs round the profile and v along the
+        // path, so plank grain (along v) follows the piece instead of striping across it.
+        sheet.quad(a0, rows[k + 1]![i]!, rows[k + 1]![i + 1]!, a1, hint, v0, u)
         u += a0.distanceTo(a1)
       }
     }
@@ -254,7 +261,12 @@ export function chamferBox(sheet: Sheet, w: number, h: number, d: number, x: num
       }
       const hint = v(0, 0, 0)
       hint.setComponent(axis, s)
-      sheet.poly(pts, hint)
+      // v along the face's longer side: plank grain (along v) follows a jamb or rail.
+      const a1 = (axis + 1) % 3
+      const a2 = (axis + 2) % 3
+      const long = half[a1]! >= half[a2]! ? a1 : a2
+      const basis = { origin: pts[0]!, u: v(0, 0, 0).setComponent(a1 + a2 - long, 1), v: v(0, 0, 0).setComponent(long, 1) }
+      sheet.poly(pts, hint, 0, 0, basis)
     }
   }
   if (cc < 1e-5) return
@@ -345,7 +357,8 @@ export function extrude(sheet: Sheet, profile: readonly ProfilePoint[], origin: 
     const da = q1[0] - q0[0]
     const db = q1[1] - q0[1]
     const hint = U.clone().multiplyScalar(db).addScaledVector(V, -da)
-    sheet.quad(start[k]!, end[k]!, end[(k + 1) % n]!, start[(k + 1) % n]!, hint, 0, v0)
+    // u round the profile, v along the length (plank grain runs along v).
+    sheet.quad(start[k]!, start[(k + 1) % n]!, end[(k + 1) % n]!, end[k]!, hint, v0, 0)
     v0 += Math.hypot(da, db)
   }
   sheet.poly(start, axis.clone().negate())
