@@ -10,7 +10,7 @@ export interface AmbienceInput {
   view: AmbienceView
   /**
    * Passed through from the project weather. The wind, birds, and crickets do not
-   * retune for rain; a rain bed can read this later without changing the mix contract.
+   * retune for rain; it only fades in the filtered-noise rain bed.
    */
   rain?: boolean
 }
@@ -19,6 +19,8 @@ export interface MixLevels {
   birds: number
   crickets: number
   wind: number
+  /** Rain bed gain: RAIN_PEAK outdoors, quieter through a window, 0 on the plan or when dry. */
+  rain: number
   /** 1 outdoors, about −8 dB indoors, 0 on the plan. */
   master: number
   lowpassHz: number
@@ -35,6 +37,7 @@ const INDOOR_MASTER = 10 ** (-8 / 20)
 const BIRD_PEAK = 0.04
 const CRICKET_PEAK = 0.032
 const WIND_PEAK = 0.016
+const RAIN_PEAK = 0.05
 const POLL_MS = 500
 
 export interface BirdNote {
@@ -105,11 +108,13 @@ function intRange(rng: Rng, min: number, max: number): number {
 /** Birds follow the day, crickets the night, wind always. The plan fades the whole bed out. */
 export function ambienceMix(input: AmbienceInput): MixLevels {
   const daylight = clamp01(input.daylight)
+  const rain = input.rain ? RAIN_PEAK * (input.view === '2d' ? 0 : 1) * (input.indoor ? 0.45 : 1) : 0
   if (input.view === '2d') {
     return {
       birds: 0,
       crickets: 0,
       wind: 0,
+      rain,
       master: 0,
       lowpassHz: input.indoor ? INDOOR_LOWPASS_HZ : OPEN_LOWPASS_HZ,
       fadeSeconds: 1,
@@ -119,6 +124,7 @@ export function ambienceMix(input: AmbienceInput): MixLevels {
     birds: daylight,
     crickets: 1 - daylight,
     wind: 1,
+    rain,
     master: input.indoor ? INDOOR_MASTER : 1,
     lowpassHz: input.indoor ? INDOOR_LOWPASS_HZ : OPEN_LOWPASS_HZ,
     fadeSeconds: 1.5,
@@ -136,6 +142,7 @@ export function crossfadeMix(from: MixLevels, to: MixLevels, elapsed: number, du
     birds: lerp(from.birds, to.birds, t),
     crickets: lerp(from.crickets, to.crickets, t),
     wind: lerp(from.wind, to.wind, t),
+    rain: lerp(from.rain, to.rain, t),
     master: lerp(from.master, to.master, t),
     lowpassHz: lerp(from.lowpassHz, to.lowpassHz, t),
     fadeSeconds: to.fadeSeconds,
@@ -254,6 +261,9 @@ let birdGain: GainNode | null = null
 let cricketGain: GainNode | null = null
 let lowpass: BiquadFilterNode | null = null
 let masterGain: GainNode | null = null
+let rainSource: AudioBufferSourceNode | null = null
+let rainFilter: BiquadFilterNode | null = null
+let rainGain: GainNode | null = null
 let crickets: OscillatorNode[] = []
 let voiceGains: GainNode[] = []
 let nextBirdAt = 0
@@ -266,6 +276,7 @@ function sameMix(a: MixLevels, b: MixLevels): boolean {
     a.birds === b.birds &&
     a.crickets === b.crickets &&
     a.wind === b.wind &&
+    a.rain === b.rain &&
     a.master === b.master &&
     a.lowpassHz === b.lowpassHz
   )
@@ -290,6 +301,21 @@ function stopGraph(): void {
       /* already stopped */
     }
   }
+  try {
+    rainSource?.stop()
+  } catch {
+    /* already stopped */
+  }
+  for (const node of [rainSource, rainFilter, rainGain]) {
+    try {
+      node?.disconnect()
+    } catch {
+      /* not connected */
+    }
+  }
+  rainSource = null
+  rainFilter = null
+  rainGain = null
   wind = null
   windFilter = null
   gustGain = null
@@ -360,13 +386,40 @@ function ensure(ctx: AudioContext, bus: AudioNode): void {
   cricketAt = [now + 0.05, now + 0.08, now + 0.12]
 }
 
+/**
+ * Built on the first poll that wants rain (part of the ensure() graph, made lazily so a dry
+ * project never runs a second noise loop). stopGraph() tears it down with the rest.
+ */
+function ensureRain(ctx: AudioContext): void {
+  if (rainGain || !masterGain) return
+  // Rain: a longer pink-noise loop through a mid bandpass, straight into the master so the
+  // indoor lowpass does not turn it into a rumble (the mix already makes it quieter inside).
+  const rainBuffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 4)), ctx.sampleRate)
+  fillPinkNoise(rainBuffer.getChannelData(0), Math.random)
+  rainSource = ctx.createBufferSource()
+  rainSource.buffer = rainBuffer
+  rainSource.loop = true
+  rainFilter = ctx.createBiquadFilter()
+  rainFilter.type = 'bandpass'
+  rainFilter.frequency.value = 1800
+  rainFilter.Q.value = 0.7
+  rainGain = ctx.createGain()
+  rainGain.gain.value = 0
+  rainSource.connect(rainFilter)
+  rainFilter.connect(rainGain)
+  rainGain.connect(masterGain)
+  rainSource.start()
+}
+
 function applyMix(ctx: AudioContext, target: MixLevels): void {
   if (!birdGain || !cricketGain || !windGain || !masterGain || !lowpass) return
   if (held && sameMix(held, target)) return
+  if (target.rain > 0) ensureRain(ctx)
   const now = ctx.currentTime
   ramp(birdGain.gain, target.birds * BIRD_PEAK, now, target.fadeSeconds)
   ramp(cricketGain.gain, target.crickets * CRICKET_PEAK, now, target.fadeSeconds)
   ramp(windGain.gain, target.wind * WIND_PEAK, now, target.fadeSeconds)
+  if (rainGain) ramp(rainGain.gain, target.rain, now, target.fadeSeconds)
   ramp(masterGain.gain, target.master, now, target.fadeSeconds)
   ramp(lowpass.frequency, target.lowpassHz, now, target.fadeSeconds)
   held = target
@@ -449,6 +502,10 @@ function schedule(ctx: AudioContext, target: MixLevels): void {
         guard += 1
       }
     }
+  }
+  // Nudge the rain band every poll so the bed does not sound static.
+  if (rainFilter && audible && target.rain > 0.0001) {
+    ramp(rainFilter.frequency, 1500 + Math.random() * 800, ctx.currentTime, 0.5)
   }
   if (!windFilter || !gustGain) return
   if (!audible || target.wind <= 0.001) {

@@ -353,7 +353,7 @@ export function applyLawnScan(mat: SplatMaterial, maps: PbrMaps): boolean {
   return true
 }
 
-// PHASE1-PORT: like-for-like TSL port of the 8-layer ground splat. The lawn layer takes the
+// Like-for-like TSL port of the 8-layer ground splat. The lawn layer takes the
 // scanned albedo and relief once the content pack has them (realism A2); the others are still art.
 /**
  * Two RGBA weight maps (eight ground layers) blend eight tiled colour textures, sampled in

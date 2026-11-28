@@ -1,6 +1,6 @@
 import { fill, translate } from '../i18n'
 import { currentFilePath, setFilePath } from '../io/documentPath'
-import { markSaved } from '../io/dirty'
+import { isDirty, markSaved } from '../io/dirty'
 import { deserialize, serialize } from '../io/project'
 import { createProject } from '../model/defaults'
 import { insertLevel } from '../model/levels'
@@ -113,9 +113,14 @@ export async function openProject(): Promise<boolean> {
   return openReceivedFile(file)
 }
 
+/** "New" only asks before discarding when something changed since the last save. */
+export function needsNewProjectConfirm(): boolean {
+  return isDirty()
+}
+
 export function newProject(): void {
   const language = useSettings.getState().language
-  confirmIfNeeded(translate(language, 'Start a new empty project?'), () => {
+  const start = (): void => {
     const project = createProject(translate(language, 'Untitled'), 'house')
     project.units = useSettings.getState().units
     setFilePath(null)
@@ -124,7 +129,9 @@ export function newProject(): void {
     markSaved()
     requestEnterEditor()
     say('New project')
-  })
+  }
+  if (needsNewProjectConfirm()) confirmIfNeeded(translate(language, 'Start a new empty project?'), start)
+  else start()
 }
 
 export function deleteSelection(): void {

@@ -1,5 +1,6 @@
 import { bulgeDelta, clampBulge, curveHandle } from '../model/curve'
-import { snapItemPose, type SnapGuide } from '../model/furnitureSnap'
+import { type SnapGuide } from '../model/furnitureSnap'
+import { snapWithHysteresis, type SnapMemory } from '../model/snapHysteresis'
 import { add, dist, len, sub } from '../model/geometry'
 import { resolveItemPose } from '../model/itemCollision'
 import { traceContains } from '../model/trace'
@@ -16,7 +17,7 @@ import { icon } from './icons'
 import { registerTool } from './registry'
 
 type Drag =
-  | { kind: 'items'; ids: string[]; origins: { id: string; position: Vec2; rotation: number }[]; start: Vec2 }
+  | { kind: 'items'; ids: string[]; origins: { id: string; position: Vec2; rotation: number }[]; start: Vec2; snap: SnapMemory }
   | { kind: 'end'; wallId: string; end: 'a' | 'b'; origin: Vec2; start: Vec2 }
   | { kind: 'wall'; wallId: string; originA: Vec2; start: Vec2 }
   | { kind: 'bulge'; wallId: string; origin: number; start: Vec2 }
@@ -152,6 +153,7 @@ registerTool({
           return { id, position: found ? { ...found.position } : { x: 0, y: 0 }, rotation: found?.rotation ?? 0 }
         }),
         start: { ...ctx.point },
+        snap: { wallId: null },
       }
       useStore.getState().beginStroke('Move items')
       return
@@ -234,10 +236,11 @@ registerTool({
       const firstNow = level.items.find((item) => item.id === origin.id)
       if (!firstNow) return
       const single = ids.length === 1 && !firstNow.locked
-      const snapped = snapItemPose(
+      const snapped = snapWithHysteresis(
         level,
         { position: add(origin.position, delta), rotation: single ? origin.rotation : firstNow.rotation, size: firstNow.size },
         { snap: !ctx.alt, ignore: ids, rotate: single },
+        drag.snap,
       )
       // Snapped single drags may not clip walls or furniture; Alt stays free placement.
       let target = snapped.position

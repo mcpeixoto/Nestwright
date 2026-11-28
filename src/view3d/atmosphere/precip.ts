@@ -79,7 +79,7 @@ function budget(quality: GraphicsQuality, full: number): number {
   return Math.round(full * 0.8)
 }
 
-// PHASE1-PORT: like-for-like TSL port of the rain/snow streaks (1 px lines, as before).
+// Like-for-like TSL port of the rain/snow streaks (1 px lines, as before).
 export function createPrecip(): Precip {
   const group = new THREE.Group()
   group.name = 'precip'
