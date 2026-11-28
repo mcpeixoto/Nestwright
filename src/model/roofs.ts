@@ -13,7 +13,8 @@ import {
 import { detectRooms } from './rooms'
 import { straightSkeleton, type SkelFace, type SkelVertex } from './skeleton'
 import { cleanRing, isConvex, isOrthogonal, offsetPolygon, orientedBoundingRect } from './polygon'
-import type { Level, Roof, Vec2 } from './types'
+import type { Level, MaterialRef, Roof, Vec2 } from './types'
+import { sampleFrame, wallFrame, wallLength } from './walls'
 import { crossGableRoof, ridgeSegments } from './roofGeometry'
 
 export { crossGableRoof, roofEdges, roofFaceArea, roofFaceSlope, roofSurfaceArea } from './roofGeometry'
@@ -58,6 +59,33 @@ export function outerOutline(level: Level): Vec2[] {
   if (thickness < 1e-6) return boundary
   const outer = offsetPolygon(boundary, -thickness / 2)
   return outer.length >= 3 ? outer : boundary
+}
+
+/**
+ * The most common finish on the outside of the level's walls (the side whose probe point just
+ * past the wall face is in no room). Ties go to the first in wall order; no walls → white plaster.
+ */
+export function exteriorWallMaterial(level: Level): MaterialRef {
+  const rooms = detectRooms(level)
+  const counts = new Map<string, { ref: MaterialRef; n: number; order: number }>()
+  let order = 0
+  for (const wall of level.walls) {
+    if (wall.kind === 'railing') continue
+    const at = sampleFrame(wallFrame(wall), wallLength(wall) / 2)
+    for (const side of [1, -1] as const) {
+      const probe = add(at.point, scale(at.normal, side * (wall.thickness / 2 + 0.05)))
+      if (rooms.some((room) => pointInPolygon(probe, room.polygon))) continue
+      const ref = side === 1 ? wall.left : wall.right
+      const entry = counts.get(ref.id) ?? { ref, n: 0, order: order++ }
+      entry.n++
+      counts.set(ref.id, entry)
+    }
+  }
+  let best: { ref: MaterialRef; n: number; order: number } | null = null
+  for (const entry of counts.values()) {
+    if (!best || entry.n > best.n || (entry.n === best.n && entry.order < best.order)) best = entry
+  }
+  return best ? { ...best.ref } : { id: 'plaster-white' }
 }
 
 export function buildRoofModel(roof: Roof): RoofModel {
