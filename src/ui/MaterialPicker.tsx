@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { materialCategoryName } from '../i18n/catalog'
 import { useTranslate } from '../i18n'
-import { useSettings } from '../settings'
-import { getMaterialDef, MATERIAL_CATEGORIES, MATERIALS, swatchColor } from '../materials/library'
+import { getMaterialDef, swatchColor } from '../materials/library'
 import type { MaterialRef } from '../model/types'
 import { T } from '../i18n/T'
-import { Tooltip } from './Tooltip'
+import { SwatchPicker } from './SwatchPicker'
+import { swatchThumb } from './swatchThumb'
 
 function channel(hex: string, index: number): number {
   const body = hex.replace('#', '')
@@ -59,9 +58,14 @@ function cssHex(hex: string): string {
   return '#cccccc'
 }
 
+/** The pattern thumb when untinted; a tinted ref keeps its flat tint colour. */
+function triggerStyle(value: MaterialRef): { background: string; backgroundSize?: string } {
+  const thumb = value.tint ? null : swatchThumb(value.id)
+  return thumb ? { background: `url(${thumb})`, backgroundSize: 'cover' } : { background: value.tint || swatchColor(value.id) }
+}
+
 export function MaterialPicker({ value, onChange }: { value: MaterialRef; onChange: (next: MaterialRef) => void }) {
   const tr = useTranslate()
-  const language = useSettings((s) => s.language)
   const [open, setOpen] = useState(false)
   const def = getMaterialDef(value.id)
   const tint = value.tint || def?.color || '#cccccc'
@@ -70,7 +74,7 @@ export function MaterialPicker({ value, onChange }: { value: MaterialRef; onChan
   return (
     <div className="mat-pick">
       <button type="button" className="swatch-btn" onClick={() => setOpen((v) => !v)}>
-        <span className="swatch" style={{ background: value.tint || swatchColor(value.id) }} />
+        <span className="swatch" style={triggerStyle(value)} />
         <span>{def ? tr(def.name) : value.id}</span>
       </button>
       <label className="field">
@@ -106,31 +110,7 @@ export function MaterialPicker({ value, onChange }: { value: MaterialRef; onChan
           onChange={(event) => onChange({ ...value, scale: Number(event.target.value) })}
         />
       </label>
-      {open && (
-        <div className="swatch-pop">
-          {MATERIAL_CATEGORIES.map((category) => (
-            <div key={category}>
-              <div className="swatch-cat">{materialCategoryName(language, category)}</div>
-              <div className="swatch-grid">
-                {MATERIALS.filter((material) => material.category === category).map((material) => (
-                  <Tooltip key={material.id} label={tr(material.name)}>
-                  <button
-                    type="button"
-                    aria-label={tr(material.name)}
-                    className={material.id === value.id ? 'swatch on' : 'swatch'}
-                    style={{ background: material.color }}
-                    onClick={() => {
-                      onChange({ ...value, id: material.id })
-                      setOpen(false)
-                    }}
-                  />
-                  </Tooltip>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {open && <SwatchPicker value={value} onChange={onChange} onClose={() => setOpen(false)} />}
     </div>
   )
 }

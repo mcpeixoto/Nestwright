@@ -169,6 +169,7 @@ export const pt: { [K in MessageKey]: string } = {
   'Tint colour': 'Cor da tonalidade',
   'Tint brightness': 'Brilho da tonalidade',
   'Material scale': 'Escala do material',
+  'Search materials': 'Procurar materiais',
   'Search furniture': 'Procurar mobiliário',
   'Import model': 'Importar modelo',
   'My models': 'Os meus modelos',
