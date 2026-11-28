@@ -1195,6 +1195,10 @@ export const en = {
   'Uphill direction': 'Uphill direction',
   'Apply slope': 'Apply slope',
   'Platform: cut {cut} m³, fill {fill} m³': 'Platform: cut {cut} m³, fill {fill} m³',
+  'Falloff': 'Falloff',
+  'Smooth falloff': 'Smooth falloff',
+  'Sharp': 'Sharp',
+  '[ ] resize · Shift inverts': '[ ] resize · Shift inverts',
 } as const
 
 export type MessageKey = keyof typeof en
