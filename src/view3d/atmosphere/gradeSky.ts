@@ -17,8 +17,8 @@ export interface GradedSky {
   dispose(): void
 }
 
-// PHASE1-PORT: like-for-like port of the graded Preetham sky; the ACES-fitted colours in
-// skyParams.ts need a refit when tone mapping moves to Neutral (plan 1c).
+// Like-for-like port of the graded Preetham sky; the ACES-fitted colours in
+// skyParams.ts need a refit when tone mapping moves to Neutral (plan 1c; docs/BUGS.md R-SKY-ACES).
 /**
  * The sky dome. Under WebGL this was three's Preetham `Sky` with its fragment colour
  * replaced; only the sun direction survived from the scattering model. ACES turns the

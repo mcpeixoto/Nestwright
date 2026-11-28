@@ -155,7 +155,7 @@ type F = THREE.Node<'float'>
 
 const cityHash = (x: F, y: F): F => fract(sin(vec2(x, y).dot(vec2(127.1, 311.7))).mul(43758.5453))
 
-// PHASE1-PORT: like-for-like TSL port of the instanced facade shader.
+// Like-for-like TSL port of the instanced facade shader.
 /**
  * Procedural facade on a unit box per instance: storey bands, punched or ribbon windows,
  * frames and night-lit panes keyed by a per-instance seed. Same rules as the GLSL it replaced.

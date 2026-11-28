@@ -19,6 +19,7 @@ import { createGradedSky, type GradedSky, type SkyGrade } from './gradeSky'
 import { createPrecip, driftPrecip } from './precip'
 import { autoExposureState, stepAutoExposure } from '../post/autoExposure'
 import { aoIndirectCap, aoStrength } from '../post/effects'
+import { shouldWriteAo } from './aoDirty'
 
 /**
  * GTAO weight and indirect-share cap with the camera in a room (1 and 0.5 outside). The
@@ -169,6 +170,8 @@ export function createAtmosphereLayer(ctx: SceneLayerContext): SceneLayer {
   let envTimer = 0
   /** Seconds since apply() last advanced the auto-exposure. */
   let frameDt = 0
+  /** Indoor share the AO uniforms were last written for. */
+  let lastInside = NaN
   let pendingKey = ''
   const background = new THREE.Color()
   const skyState = createSkyParams()
@@ -317,8 +320,11 @@ export function createAtmosphereLayer(ctx: SceneLayerContext): SceneLayer {
     // Rooms lean on contact shadows (furniture undersides, corners) far more than exteriors:
     // occlusion grows with the smoothed indoor share, so exteriors keep their tuned AO.
     const inside = autoExposureState().indoor
-    aoStrength.value = 1 + (INDOOR_AO_STRENGTH - 1) * inside
-    aoIndirectCap.value = 0.5 + (INDOOR_AO_INDIRECT_CAP - 0.5) * inside
+    if (shouldWriteAo(lastInside, inside)) {
+      aoStrength.value = 1 + (INDOOR_AO_STRENGTH - 1) * inside
+      aoIndirectCap.value = 0.5 + (INDOOR_AO_INDIRECT_CAP - 0.5) * inside
+      lastInside = inside
+    }
     const tone = activeTone()
     if (ctx.renderer) {
       ctx.renderer.toneMapping = toneMappingFor(tone)
