@@ -24,7 +24,9 @@ function ParamsSection() {
   const commit = (key: string, value: number | string | boolean) => {
     patchLevel('Item', (draft) => {
       const found = draft.items.find((entry) => entry.id === id)
-      if (found) found.params[key] = value
+      if (!found) return
+      found.params[key] = value
+      if (key === 'length' && typeof value === 'number' && (found.catalogId === 'linear-pendant' || found.catalogId === 'under-cabinet-light')) found.size.w = value
     })
   }
   return (
