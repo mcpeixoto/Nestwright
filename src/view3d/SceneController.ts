@@ -10,7 +10,7 @@ import { isFlatItem, itemFootprint } from '../model/clearance'
 import { pointInPolygon } from '../model/geometry'
 import { isSharedGeometry, modelFor, modelsLoading, releaseModelGeometry, subscribeModels } from '../catalog/models'
 import { ModelInstancer } from './modelInstances'
-import { buildOpening } from '../builders/openings'
+import { buildOpening, setWindowGlassQuality } from '../builders/openings'
 import { buildWall } from '../builders/walls'
 import { diffWalls } from './wallDiff'
 import { resolveTrim } from '../model/trim'
@@ -30,7 +30,7 @@ import { PostPipeline } from './post/pipeline'
 import { backendPreference, createRenderer, type RendererBackend } from './render/createRenderer'
 import { scheduleAutoTier } from './render/autoTierRunner'
 import { holdRendering } from './render/hold'
-import { renderPixelRatio } from './render/quality'
+import { qualityProfile, renderPixelRatio } from './render/quality'
 import type { GraphicsQuality } from '../settings'
 import { captureCanvas, samplePoints, type PixelSample, type SamplePoint } from './render/readback'
 import {
@@ -805,6 +805,7 @@ export class SceneController {
       if (this.pendingFrame && this.seenProject) this.frameOn(this.seenProject, this.signature)
       const settings = useSettings.getState()
       const tier = this.primary ? settings.graphicsQuality : 'low'
+      if (this.primary) this.applyGlassQuality(tier)
       const ratio = renderPixelRatio(window.devicePixelRatio || 1, tier, this.primary ? settings.renderScale : 0)
       if (
         this.canvas.width !== Math.floor(width * ratio) ||
@@ -861,6 +862,8 @@ export class SceneController {
   private precompile(tier: GraphicsQuality): void {
     const post = this.post
     if (!post) return
+    // Before the compile, so the glass pipelines built are the ones this tier draws with.
+    if (this.primary) this.applyGlassQuality(tier)
     this.compileWanted = false
     this.compiling = true
     holdRendering(true)
@@ -885,6 +888,14 @@ export class SceneController {
       this.lastTime = performance.now()
       if (import.meta.env?.DEV) console.info(`[nestwright] precompile ${tier}: ${Math.round(performance.now() - started)} ms`)
     })
+  }
+
+  /**
+   * Window panes follow the tier's glassTransmission. The WebGL fallback keeps the alpha glass,
+   * the same as Low: it is the path for weak or broken GPUs, where an extra backdrop pass hurts most.
+   */
+  private applyGlassQuality(tier: GraphicsQuality): void {
+    setWindowGlassQuality(qualityProfile(tier).glassTransmission && this.backend === 'webgpu')
   }
 
   /** Draw one frame through this view's post chain at the renderer's current size. */
