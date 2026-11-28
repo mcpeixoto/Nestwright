@@ -1189,6 +1189,12 @@ export const en = {
   'A plot needs at least 3 corners': 'A plot needs at least 3 corners',
   'Double-click an edge to add a corner, a corner to remove it': 'Double-click an edge to add a corner, a corner to remove it',
   'Dress room': 'Dress room',
+  Slope: 'Slope',
+  'Gentle 5 %': 'Gentle 5 %',
+  'Hill 12 %': 'Hill 12 %',
+  'Uphill direction': 'Uphill direction',
+  'Apply slope': 'Apply slope',
+  'Platform: cut {cut} m³, fill {fill} m³': 'Platform: cut {cut} m³, fill {fill} m³',
 } as const
 
 export type MessageKey = keyof typeof en
