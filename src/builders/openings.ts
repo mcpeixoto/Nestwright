@@ -1,21 +1,75 @@
 import * as THREE from 'three'
 import { getMaterial } from '../materials/materialCache'
+import { smudgeRoughnessNode } from '../materials/smudge'
 import { levelRooms, openingTrim, type OpeningTrim } from '../model/trim'
 import type { Level, MaterialRef, Opening, Room, Wall } from '../model/types'
 import { sampleFrame, wallFrame } from '../model/walls'
-import { chamferBox, extrude, prism, Sheet, sweep, vec3, type PathFrame, type ProfilePoint } from './trim'
+import { chamferBox, extrude, prism, rotateUvs, Sheet, sweep, vec3, type PathFrame, type ProfilePoint } from './trim'
 import { metricUVs } from './uv'
 import { TRIM_PAINT } from './walls'
+import { reflectRoom } from '../view3d/lighting/reflectionProbe'
 
-let windowGlassMat: THREE.MeshStandardMaterial | null = null
+export interface WindowGlass {
+  inside: THREE.MeshPhysicalMaterial
+  outside: THREE.MeshPhysicalMaterial
+}
 
-function windowGlass(): THREE.MeshStandardMaterial {
-  if (!windowGlassMat) {
-    windowGlassMat = getMaterial({ id: 'glass' }).clone()
-    windowGlassMat.userData.windowGlass = true
-    windowGlassMat.emissive = new THREE.Color('#000000')
+/** Physical pane: two 4 mm layers, Fresnel from the IOR, a 2 % grey tint, smudged roughness. */
+export const GLASS = { transmission: 0.92, thickness: 0.008, ior: 1.52, tint: 0.98, smudge: [0.02, 0.12] } as const
+
+/** Alpha glass for tiers without the transmission pass (and the WebGL backend). */
+const FALLBACK_OPACITY = 0.28
+
+let windowGlassMats: WindowGlass | null = null
+let glassTransmission = true
+
+/** The room-side layer reflects the room probe; the outside one keeps the sky (envNode null). */
+function glassMaterial(room: boolean): THREE.MeshPhysicalMaterial {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(GLASS.tint, GLASS.tint, GLASS.tint),
+    roughness: 0.06,
+    metalness: 0,
+    transmission: GLASS.transmission,
+    thickness: GLASS.thickness,
+    ior: GLASS.ior,
+    transparent: false,
+    depthWrite: true,
+    side: THREE.FrontSide,
+  }) as THREE.MeshPhysicalMaterial & { roughnessNode?: THREE.Node | null }
+  mat.roughnessNode = smudgeRoughnessNode(GLASS.smudge[0], GLASS.smudge[1])
+  mat.userData.windowGlass = true
+  mat.userData.glassFace = room ? 'inside' : 'outside'
+  mat.emissive = new THREE.Color('#000000')
+  if (room) reflectRoom(mat)
+  return mat
+}
+
+export function windowGlass(): WindowGlass {
+  if (!windowGlassMats) {
+    windowGlassMats = { inside: glassMaterial(true), outside: glassMaterial(false) }
+    if (!glassTransmission) applyGlassQuality(windowGlassMats, false)
   }
-  return windowGlassMat
+  return windowGlassMats
+}
+
+function applyGlassQuality(mats: WindowGlass, on: boolean) {
+  for (const mat of [mats.inside, mats.outside]) {
+    mat.transmission = on ? GLASS.transmission : 0
+    mat.transparent = !on
+    mat.opacity = on ? 1 : FALLBACK_OPACITY
+    mat.depthWrite = on
+    mat.needsUpdate = true
+  }
+}
+
+/**
+ * Switch the panes between physical transmission and the old alpha glass. Low and Medium
+ * skip the transmission pass (one extra opaque render per frame). Cheap when unchanged.
+ */
+export function setWindowGlassQuality(transmission: boolean): void {
+  if (transmission === glassTransmission && windowGlassMats) return
+  glassTransmission = transmission
+  if (windowGlassMats) applyGlassQuality(windowGlassMats, transmission)
 }
 
 const SILL_STONE: MaterialRef = { id: 'travertine' }
@@ -27,7 +81,8 @@ function tag(obj: THREE.Object3D, opening: Opening) {
     child.userData.openingType = opening.type
     const mesh = child as THREE.Mesh
     if (mesh.isMesh) {
-      mesh.castShadow = mesh.material !== undefined && !(mesh.material as THREE.Material).transparent
+      const material = mesh.material as THREE.Material | undefined
+      mesh.castShadow = material !== undefined && !material.transparent && !material.userData.windowGlass
       mesh.receiveShadow = true
     }
   })
@@ -57,6 +112,22 @@ class Parts {
 export interface OpeningBuildContext {
   level?: Level
   rooms?: readonly Room[]
+}
+
+/** Painted door leaf: white plaster at satin, so the raised panels read through their shadows. */
+export const DOOR_LEAF_PAINT: MaterialRef = { id: 'plaster-white', finish: 'satin' }
+/** Raised panels on a wood leaf: oak, grain turned across the leaf. */
+export const DOOR_PANEL_WOOD: MaterialRef = { id: 'oak-planks' }
+/** How far a raised panel stands proud of the leaf face, and its bevel. */
+export const PANEL_RAISE = 0.012
+export const PANEL_BEVEL = 0.003
+
+/** Leaf slab and panel materials for a door; an absent `leaf` means painted. */
+export function leafMaterials(opening: Opening): { leaf: MaterialRef; panel: MaterialRef } {
+  if (opening.leaf === 'wood') {
+    return { leaf: opening.frame.id === 'plaster-white' ? { id: 'oak-planks' } : opening.frame, panel: DOOR_PANEL_WOOD }
+  }
+  return { leaf: DOOR_LEAF_PAINT, panel: DOOR_LEAF_PAINT }
 }
 
 /** Painted openings take white trim; timber and metal frames carry their own material. */
@@ -112,7 +183,9 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
   const depth = T
   const frameMat = getMaterial(opening.frame)
   const casingMat = getMaterial(trimRef(opening.frame))
-  const leafMat = getMaterial(opening.frame.id === 'plaster-white' ? { id: 'oak-planks' } : opening.frame)
+  const leafRefs = leafMaterials(opening)
+  const leafMat = getMaterial(leafRefs.leaf)
+  const panelMat = getMaterial(leafRefs.panel)
   const metal = getMaterial({ id: 'metal-black' })
   const brass = getMaterial({ id: 'metal-brass' })
   const border = Math.min(0.06, w * 0.08, h * 0.08)
@@ -154,7 +227,7 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
     const ring = new THREE.Mesh(metricUVs(new THREE.TorusGeometry(radius - border / 2, border / 2, 8, 24)), frameMat)
     ring.position.set(0, h / 2, 0)
     group.add(ring)
-    const disk = new THREE.Mesh(metricUVs(new THREE.CircleGeometry(Math.max(0.05, radius - border), 24)), windowGlass())
+    const disk = new THREE.Mesh(metricUVs(new THREE.CircleGeometry(Math.max(0.05, radius - border), 24)), windowGlass().inside)
     disk.position.set(0, h / 2, 0)
     group.add(disk)
   } else if (kind === 'sliding-door') {
@@ -162,7 +235,8 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
     caseFaces(0)
     const panelW = w / 2 + 0.04
     const panelH = h - border
-    const glass = parts.of(windowGlass())
+    const glassIn = parts.of(windowGlass().inside)
+    const glassOut = parts.of(windowGlass().outside)
     const bars = parts.of(metal)
     for (const [x, z] of [
       [-w / 4, side * 0.02],
@@ -173,7 +247,9 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
       chamferBox(bars, fw, panelH, 0.04, x + panelW / 2 - fw / 2, panelH / 2, z, 0.002)
       chamferBox(bars, panelW - fw * 2, fw, 0.04, x, panelH - fw / 2, z, 0.002)
       chamferBox(bars, panelW - fw * 2, 0.08, 0.04, x, 0.04, z, 0.002)
-      chamferBox(glass, panelW - fw * 2, panelH - fw - 0.08, 0.012, x, (panelH - fw + 0.08) / 2, z, 0)
+      // Two 6 mm layers: one reflects the room probe, the other the sky.
+      chamferBox(glassIn, panelW - fw * 2, panelH - fw - 0.08, 0.006, x, (panelH - fw + 0.08) / 2, z + side * 0.003, 0)
+      chamferBox(glassOut, panelW - fw * 2, panelH - fw - 0.08, 0.006, x, (panelH - fw + 0.08) / 2, z - side * 0.003, 0)
     }
   } else if (kind === 'garage-door') {
     lining()
@@ -218,7 +294,7 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
       pivot.position.set(hingeX, 0, 0)
       pivot.userData.doorLeaf = opening.id
       pivot.userData.hingeSign = hingeSign
-      buildLeaf(pivot, leafMat, brass, leafW, leafH, leafD, -hingeSign, side * 0.012)
+      buildLeaf(pivot, leafMat, panelMat, brass, leafW, leafH, leafD, -hingeSign, side * 0.012)
       group.add(pivot)
     }
   }
@@ -230,12 +306,13 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
 
 /**
  * A door leaf in its pivot's frame (hinge at x = 0): a chamfered slab with two raised panels on
- * each face and a lever handle on both sides. `toward` is the direction from the hinge to the
+ * each face (their own mesh, standing PANEL_RAISE proud) and a lever handle on both sides. `toward` is the direction from the hinge to the
  * lock edge.
  */
-function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, brass: THREE.Material, leafW: number, leafH: number, leafD: number, toward: number, z: number): void {
+function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, panelMat: THREE.Material, brass: THREE.Material, leafW: number, leafH: number, leafD: number, toward: number, z: number): void {
   const wood = new Sheet()
   const metal = new Sheet()
+  const raised = new Sheet()
   const cx = toward * (leafW / 2)
   const y0 = 0.005
   chamferBox(wood, leafW, leafH, leafD, cx, y0 + leafH / 2, z, 0.003)
@@ -249,7 +326,7 @@ function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, brass: THREE.Mat
   for (const face of [1, -1]) {
     for (const [p0, p1] of panels) {
       if (p1 - p0 < 0.1 || panelW < 0.1) continue
-      chamferBox(wood, panelW, p1 - p0, 0.008, cx, y0 + (p0 + p1) / 2, z + face * (leafD / 2), 0.0035)
+      chamferBox(raised, panelW, p1 - p0, PANEL_RAISE, cx, y0 + (p0 + p1) / 2, z + face * (leafD / 2 + PANEL_RAISE / 2), PANEL_BEVEL)
     }
     // Lever: a round rose, a short neck, and the lever pointing back to the hinge.
     const hx = toward * (leafW - 0.065)
@@ -261,6 +338,13 @@ function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, brass: THREE.Mat
   }
   const woodMesh = wood.mesh(leafMat)
   if (woodMesh) pivot.add(woodMesh)
+  // Panel planks run across the leaf, not up it.
+  rotateUvs(raised)
+  const panelMesh = raised.mesh(panelMat)
+  if (panelMesh) {
+    panelMesh.userData.doorPanels = true
+    pivot.add(panelMesh)
+  }
   const metalMesh = metal.mesh(brass)
   if (metalMesh) pivot.add(metalMesh)
 }
@@ -288,7 +372,8 @@ function buildWindow(parts: Parts, opening: Opening, info: OpeningTrim, T: numbe
   const mw = fw * 0.8
   const innerW = w - fw * 2
   const paneW = (innerW - mw * (panes - 1)) / panes
-  const glass = parts.of(windowGlass())
+  const glassIn = parts.of(windowGlass().inside)
+  const glassOut = parts.of(windowGlass().outside)
   const toRoom = inside === 0 ? 1 : inside
   const fixed = opening.type === 'fixed-window'
   for (let i = 0; i < panes; i++) {
@@ -319,7 +404,8 @@ function buildWindow(parts: Parts, opening: Opening, info: OpeningTrim, T: numbe
     chamferBox(frame, bead, gh, 0.014, cx + gw / 2 - bead / 2, by, bz, 0.003)
     chamferBox(frame, gw - bead * 2, bead, 0.014, cx, by - gh / 2 + bead / 2, bz, 0.003)
     chamferBox(frame, gw - bead * 2, bead, 0.014, cx, by + gh / 2 - bead / 2, bz, 0.003)
-    chamferBox(glass, gw, gh, 0.008, cx, by, gz, 0)
+    chamferBox(glassIn, gw, gh, 0.004, cx, by, gz + toRoom * 0.002, 0)
+    chamferBox(glassOut, gw, gh, 0.004, cx, by, gz - toRoom * 0.002, 0)
   }
 
   const stool = opening.sill >= 0.3 && inside !== 0

@@ -22,6 +22,8 @@ export interface MaterialRef {
   tint?: string;
   /** Texture scale multiplier (1 = library default). */
   scale?: number;
+  /** Paint finish; absent means the library default. */
+  finish?: 'matte' | 'eggshell' | 'satin';
 }
 
 // ---------------------------------------------------------------- structure
@@ -70,6 +72,8 @@ export interface Opening {
   flipSide?: boolean;
   flipHinge?: boolean;
   frame: MaterialRef;
+  /** Door leaf finish; absent means painted. */
+  leaf?: 'painted' | 'wood';
 }
 
 export type RoomType =

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
-import { normalMap, texture, vec2 } from 'three/tsl'
+import { normalMap, normalize, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { DETAIL_TILE_M, detailTangentNode } from './detailNormal'
 import { srgbByteToLinear } from '../view3d/colorLinear'
 import { contentUrl, transcoderPath } from './contentUrl'
 
@@ -59,11 +60,24 @@ export interface PbrMaps {
  * Tangent-space normal from a two-channel (X in G, Y in A) KTX2 normal map. `scale` < 1 keeps
  * plaster to fine relief; a full-strength plaster scan reads as rough stone.
  */
-export function packedNormalNode(normal: THREE.Texture | null, scale = 1): THREE.Node | null {
+export function packedNormalNode(
+  normal: THREE.Texture | null,
+  scale = 1,
+  options: { detail?: boolean; sampler?: (tex: THREE.Texture) => THREE.Node } = {},
+): THREE.Node | null {
   if (!normal) return null
-  const node = scale === 1 ? normalMap(texture(normal)) : normalMap(texture(normal), vec2(scale, scale))
-  node.unpackNormalMode = THREE.NormalGAPacking
-  return node as unknown as THREE.Node
+  if (!options.detail && !options.sampler) {
+    const node = scale === 1 ? normalMap(texture(normal)) : normalMap(texture(normal), vec2(scale, scale))
+    node.unpackNormalMode = THREE.NormalGAPacking
+    return node as unknown as THREE.Node
+  }
+  const tex = vec4((options.sampler ? options.sampler(normal) : texture(normal)) as THREE.Node<'vec4'>)
+  const n1 = vec3(tex.g.mul(2).sub(1).mul(scale), tex.a.mul(2).sub(1).mul(scale), 1)
+  if (!options.detail) return normalMap(normalize(n1).mul(0.5).add(0.5)) as unknown as THREE.Node
+  // UDN blend in tangent space: the scan's slope plus the fine detail relief.
+  const n2 = detailTangentNode(uv().div(DETAIL_TILE_M))
+  const nb = normalize(vec3(n1.xy.add(n2.xy), n1.z))
+  return normalMap(nb.mul(0.5).add(0.5)) as unknown as THREE.Node
 }
 
 /** Below this mean the ORM blue channel is the pipeline's black fill, not a metalness scan. */
@@ -263,7 +277,7 @@ async function loadSet(materialId: string): Promise<PbrMaps | null> {
       albedo: prepare(albedo, THREE.SRGBColorSpace, repeat),
       normal: normalMapTexture,
       orm: orm ? prepare(orm, THREE.NoColorSpace, repeat) : null,
-      normalNode: packedNormalNode(normalMapTexture, info.normalScale ?? 1),
+      normalNode: packedNormalNode(normalMapTexture, info.normalScale ?? 1, { detail: true }),
     }
   } catch (err) {
     note(`content textures for ${materialId} failed to load; procedural materials (${err instanceof Error ? err.message : String(err)})`)
@@ -290,7 +304,7 @@ function withRepeat(base: PbrMaps, materialId: string, scale: number): PbrMaps {
     albedo: copy(base.albedo)!,
     normal,
     orm: copy(base.orm),
-    normalNode: packedNormalNode(normal, base.info.normalScale ?? 1),
+    normalNode: packedNormalNode(normal, base.info.normalScale ?? 1, { detail: true }),
   }
   scaled.set(key, next)
   return next
