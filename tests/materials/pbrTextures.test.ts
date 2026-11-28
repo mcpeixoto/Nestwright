@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { contentUrl, transcoderPath } from '../../src/materials/contentUrl'
-import { getMaterialDef } from '../../src/materials/library'
+import { getMaterialDef, paintRoughness } from '../../src/materials/library'
 import { applyPbrMaps, getMaterial, outdoorVariant } from '../../src/materials/materialCache'
 import {
   albedoTint,
@@ -153,7 +153,7 @@ describe('swapping scanned maps into a cached material', () => {
   it('without content, a library material keeps its def roughness (no halving)', () => {
     for (const id of ['plaster-white', 'concrete', 'marble']) {
       const def = getMaterialDef(id)!
-      expect(getMaterial({ id }).roughness).toBeCloseTo(def.roughness, 6)
+      expect(getMaterial({ id }).roughness).toBeCloseTo(paintRoughness(def), 6)
     }
   })
 })
