@@ -1,8 +1,9 @@
+import { useSyncExternalStore } from 'react'
 import { translate } from '../i18n'
-import { defaultModules, layoutRun, runAt, RUN_DEPTH } from '../model/builtins'
+import { defaultModules, layoutRun, runAt, RUN_DEPTH, wardrobeDefaults } from '../model/builtins'
 import { dot, sub } from '../model/geometry'
 import { newId } from '../model/ids'
-import type { BuiltinRun, Id, Level, Vec2, Wall } from '../model/types'
+import type { BuiltinRun, Id, Level, RunKind, Vec2, Wall } from '../model/types'
 import { findWallAt, locateOnWall, sampleFrame, wallFrame } from '../model/walls'
 import { screenTol } from '../plan2d/snap'
 import { useSettings } from '../settings'
@@ -26,6 +27,31 @@ interface Drag {
 
 let drag: Drag | null = null
 
+export const RUN_KINDS: readonly RunKind[] = ['kitchen', 'wardrobe', 'vanity']
+
+let runKind: RunKind = 'kitchen'
+const kindListeners = new Set<() => void>()
+
+/** Kind of the next run the tool draws. */
+export function getRunKind(): RunKind {
+  return runKind
+}
+
+export function setRunKind(kind: RunKind): void {
+  if (!RUN_KINDS.includes(kind) || kind === runKind) return
+  runKind = kind
+  for (const listener of kindListeners) listener()
+}
+
+function subscribeRunKind(listener: () => void): () => void {
+  kindListeners.add(listener)
+  return () => kindListeners.delete(listener)
+}
+
+export function useRunKind(): RunKind {
+  return useSyncExternalStore(subscribeRunKind, getRunKind, getRunKind)
+}
+
 export function runPreview(): Readonly<Drag> | null {
   return drag
 }
@@ -44,18 +70,24 @@ export function sideOf(wall: Wall, point: Vec2): 'left' | 'right' {
 function draftRun(d: Drag): BuiltinRun {
   const start = Math.min(d.start, d.end)
   const end = Math.max(d.start, d.end)
+  const kind = runKind
+  const base = { id: 'preview', kind, wallId: d.wallId, start, end, side: d.side, handle: 'bar' } as const
+  if (kind === 'wardrobe') {
+    const wardrobe = wardrobeDefaults()
+    return {
+      ...base,
+      modules: defaultModules(kind, end - start, wardrobe.doors).modules,
+      front: { id: 'oak-veneer' },
+      plinth: 0.08,
+      wardrobe,
+    }
+  }
   return {
-    id: 'preview',
-    kind: 'kitchen',
-    wallId: d.wallId,
-    start,
-    end,
-    side: d.side,
-    modules: defaultModules('kitchen', end - start).modules,
+    ...base,
+    modules: defaultModules(kind, end - start).modules,
     front: { id: 'oak-planks' },
-    worktop: { id: 'stone-slate' },
+    ...(kind === 'kitchen' ? { worktop: { id: 'stone-slate' } } : {}),
     plinth: 0.1,
-    handle: 'bar',
   }
 }
 
@@ -144,7 +176,7 @@ registerTool({
     const last = layout.rects[layout.rects.length - 1]
     if (!first || !last) return
     // Span from the first module's back-left to the last module's back-right, RUN_DEPTH deep.
-    const depth = RUN_DEPTH.kitchen
+    const depth = RUN_DEPTH[run.kind]
     const backL = first.corners[0]!
     const backR = last.corners[1]!
     const out = { x: first.corners[3]!.x - backL.x, y: first.corners[3]!.y - backL.y }

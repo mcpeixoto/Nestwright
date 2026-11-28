@@ -4,11 +4,12 @@ import { buildCabinet, type CabinetOptions } from '../catalog/families'
 import { group, roundedBox } from '../catalog/parts'
 import type { BuildContext } from '../catalog/types'
 import { getMaterial } from '../materials/materialCache'
-import { layoutRun, runLength, RUN_DEPTH, RUN_HEIGHT } from '../model/builtins'
+import { layoutRun, runHeight, runLength, RUN_DEPTH, RUN_HEIGHT } from '../model/builtins'
 import { add, scale } from '../model/geometry'
 import type { BuiltinRun, Level, RunModule, Wall } from '../model/types'
 import { sampleFrame, wallFrame, wallLength } from '../model/walls'
 import { metricUVs } from './uv'
+import { buildWardrobe } from './wardrobe'
 
 const WORKTOP_T = 0.04
 /** Worktop reach past the fronts, and past each open end of a span. */
@@ -165,6 +166,17 @@ export function buildRun(run: BuiltinRun, wall: Wall, level: Level): THREE.Group
   }
 
   const local = group()
+  if (run.kind === 'wardrobe') {
+    const bays = layout.rects.map((rect) => {
+      const [x0, x1] = interval(rect.along - rect.width / 2, rect.along + rect.width / 2)
+      return { module: rect.module, x0, x1 }
+    })
+    const last = layout.rects[layout.rects.length - 1]
+    const end = last ? last.along + last.width / 2 : S
+    const filler = layout.filler > 1e-3 ? interval(end, end + layout.filler) : null
+    buildWardrobe(local, run, bays, filler, runHeight(run, level), depth)
+    return place(local)
+  }
   const spans: [number, number][] = []
   let spanFrom: number | null = null
   let spanTo = S
@@ -211,16 +223,25 @@ export function buildRun(run: BuiltinRun, wall: Wall, level: Level): THREE.Group
     roundedBox(local, mats.worktop, 'worktop', b - a, WORKTOP_T, depth + OVERHANG, (a + b) / 2, baseH + WORKTOP_T / 2, (depth + OVERHANG) / 2, 0.004)
   }
 
-  const merged = mergeByMaterial(local)
+  return place(local)
+
+  function place(content: THREE.Group): THREE.Group {
+    return placeRun(content, run, wall, level, layout.rotation, left ? S : E)
+  }
+}
+
+/** Merge `content` (run space) and stand it on the wall face, rotated like an item. */
+function placeRun(content: THREE.Group, run: BuiltinRun, wall: Wall, level: Level, rotation: number, along0: number): THREE.Group {
+  const left = run.side === 'left'
+  const merged = mergeByMaterial(content)
 
   // Origin on the wall face at x = 0 of run space, rotated like an item.
-  const along0 = left ? S : E
   const sample = sampleFrame(wallFrame(wall), along0)
   const out = scale(sample.normal, left ? 1 : -1)
   const origin = add(sample.point, scale(out, wall.thickness / 2))
   const root = new THREE.Group()
   root.position.set(origin.x, level.elevation, origin.y)
-  root.rotation.y = -layout.rotation
+  root.rotation.y = -rotation
   root.add(merged)
   root.traverse((child) => {
     child.userData.entityId = run.id

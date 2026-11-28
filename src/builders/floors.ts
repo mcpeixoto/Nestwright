@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { getMaterial } from '../materials/materialCache'
 import { pointInPolygon, polygonArea } from '../model/geometry'
+import { ceilingHeight } from '../model/levels'
 import { clipToConvex, isConvex, offsetPolygon } from '../model/polygon'
 import { outerOutline } from '../model/roofs'
 import type { Level, Room, Vec2 } from '../model/types'
@@ -96,7 +97,7 @@ export function buildFloors(level: Level, rooms: readonly Room[], options: Floor
     if (room.noCeiling || options.skipCeiling) continue
     const ceilGeo = slabGeometry(room, 0.08, [])
     if (!ceilGeo) continue
-    placeBottom(ceilGeo, level.elevation + level.height)
+    placeBottom(ceilGeo, level.elevation + ceilingHeight(level))
     const ceiling = new THREE.Mesh(ceilGeo, getMaterial(room.ceiling))
     ceiling.receiveShadow = true
     ceiling.userData.entityId = room.key

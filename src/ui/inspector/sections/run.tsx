@@ -1,4 +1,4 @@
-import { addModule, fitModules, moveModule, removeModule, RUN_MODULES } from '../../../model/builtins'
+import { addModule, defaultModules, fitModules, moveModule, removeModule, RUN_MODULES, wardrobeDefaults, type WardrobeOptions } from '../../../model/builtins'
 import type { BuiltinRun, RunKind, RunModuleType } from '../../../model/types'
 import { formatLength } from '../../../model/units'
 import { moduleLabel } from '../../../plan2d/layers/runs'
@@ -12,6 +12,87 @@ import { T } from '../../../i18n/T'
 import { useTranslate } from '../../../i18n'
 
 const HANDLES: BuiltinRun['handle'][] = ['bar', 'knob', 'groove']
+const DOORS: WardrobeOptions['doors'][] = ['hinged', 'sliding', 'mirror']
+const INTERIORS: WardrobeOptions['interior'][] = ['shelves', 'hanging', 'mixed']
+
+const sameTypes = (a: readonly { type: string }[], b: readonly { type: string }[]): boolean =>
+  a.length === b.length && a.every((m, i) => m.type === b[i]?.type)
+
+function patchWardrobe(label: string, id: string, recipe: (options: WardrobeOptions, run: BuiltinRun) => void): void {
+  patchRun(label, id, (draft) => {
+    if (!draft.wardrobe) draft.wardrobe = wardrobeDefaults()
+    recipe(draft.wardrobe, draft)
+  })
+}
+
+/** Doors change: re-lay the default modules for the new doors, keep a list the player edited. */
+function setDoors(id: string, doors: WardrobeOptions['doors']): void {
+  patchWardrobe('Wardrobe doors', id, (options, draft) => {
+    const length = draft.end - draft.start
+    const before = defaultModules('wardrobe', length, options.doors).modules
+    if (sameTypes(draft.modules, before)) draft.modules = defaultModules('wardrobe', length, doors).modules
+    options.doors = doors
+  })
+}
+
+function WardrobeFields({ run }: { run: BuiltinRun }) {
+  const tr = useTranslate()
+  const options = run.wardrobe ?? wardrobeDefaults()
+  const doorLabel: Record<WardrobeOptions['doors'], string> = { hinged: tr('Hinged'), sliding: tr('Sliding'), mirror: tr('Mirror') }
+  const interiorLabel: Record<WardrobeOptions['interior'], string> = { shelves: tr('Shelves'), hanging: tr('Hanging rail'), mixed: tr('Mixed') }
+  return (
+    <>
+      <label className="field">
+        <input
+          type="checkbox"
+          checked={options.fullHeight}
+          onChange={(event) => {
+            const on = event.target.checked
+            patchWardrobe('Wardrobe height', run.id, (draft) => { draft.fullHeight = on })
+          }}
+        />
+        <T k="Floor to ceiling" />
+      </label>
+      <label className="field">
+        <T k="Doors" />
+        <select value={options.doors} onChange={(event) => setDoors(run.id, event.target.value as WardrobeOptions['doors'])}>
+          {DOORS.map((doors) => (
+            <option key={doors} value={doors}>
+              {doorLabel[doors]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <T k="Inside" />
+        <select
+          value={options.interior}
+          onChange={(event) => {
+            const interior = event.target.value as WardrobeOptions['interior']
+            patchWardrobe('Wardrobe interior', run.id, (draft) => { draft.interior = interior })
+          }}
+        >
+          {INTERIORS.map((interior) => (
+            <option key={interior} value={interior}>
+              {interiorLabel[interior]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <input
+          type="checkbox"
+          checked={options.open}
+          onChange={(event) => {
+            const open = event.target.checked
+            patchWardrobe('Wardrobe open', run.id, (draft) => { draft.open = open })
+          }}
+        />
+        <T k="Show open" />
+      </label>
+    </>
+  )
+}
 
 function patchRun(label: string, id: string, recipe: (run: BuiltinRun) => void): void {
   patchLevel(label, (level) => {
@@ -28,7 +109,7 @@ function RunSection({ selection }: InspectorSectionProps) {
   const level = useStore(selectActiveLevel)
   const run = level?.runs?.find((entry) => entry.id === id)
   if (!run) return null
-  const kindLabel: Record<RunKind, string> = { kitchen: tr('Kitchen'), wardrobe: 'Wardrobe', vanity: 'Vanity' }
+  const kindLabel: Record<RunKind, string> = { kitchen: tr('Kitchen'), wardrobe: tr('Wardrobe'), vanity: tr('Vanity') }
   const handleLabel: Record<BuiltinRun['handle'], string> = { bar: tr('Bar'), knob: tr('Knob'), groove: tr('Groove') }
   return (
     <div className="card-body">
@@ -79,9 +160,10 @@ function RunSection({ selection }: InspectorSectionProps) {
           </button>
         </div>
       ))}
-      <button type="button" onClick={() => patchRun('Add module', id, (draft) => { draft.modules = addModule(draft, 'base-door').modules })}>
+      <button type="button" onClick={() => patchRun('Add module', id, (draft) => { draft.modules = addModule(draft, RUN_MODULES[draft.kind][0] ?? 'base-door').modules })}>
         <T k="Add module" />
       </button>
+      {run.kind === 'wardrobe' && <WardrobeFields run={run} />}
       <label className="field">
         <T k="Front" />
         <MaterialPicker value={run.front} onChange={(next) => patchRun('Run front', id, (draft) => { draft.front = next })} />

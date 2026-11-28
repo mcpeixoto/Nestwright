@@ -1204,6 +1204,22 @@ export const en = {
   'Base drawers': 'Base drawers',
   'Oven tower': 'Oven tower',
   'Tall fridge': 'Tall fridge',
+  'Run kind': 'Run kind',
+  'Wardrobe': 'Wardrobe',
+  'Vanity': 'Vanity',
+  'Floor to ceiling': 'Floor to ceiling',
+  'Hinged': 'Hinged',
+  'Sliding': 'Sliding',
+  'Inside': 'Inside',
+  'Hanging rail': 'Hanging rail',
+  'Mixed': 'Mixed',
+  'Show open': 'Show open',
+  'Hinged pair': 'Hinged pair',
+  'Open shelves': 'Open shelves',
+  'Wardrobe doors': 'Wardrobe doors',
+  'Wardrobe height': 'Wardrobe height',
+  'Wardrobe interior': 'Wardrobe interior',
+  'Wardrobe open': 'Wardrobe open',
 } as const
 
 export type MessageKey = keyof typeof en

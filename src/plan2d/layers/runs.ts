@@ -33,6 +33,14 @@ export function moduleLabel(language: string, type: RunModuleType): string {
       return translate(language, 'Corner')
     case 'dishwasher':
       return translate(language, 'Dishwasher')
+    case 'hinged-2':
+      return translate(language, 'Hinged pair')
+    case 'sliding':
+      return translate(language, 'Sliding')
+    case 'open-shelves':
+      return translate(language, 'Open shelves')
+    case 'drawers':
+      return translate(language, 'Drawers')
     default:
       return translate(language, labelOf(type))
   }
@@ -65,13 +73,17 @@ registerPlanLayer({
         if (backL && frontR && frontL) {
           const depth = Math.hypot(frontL.x - backL.x, frontL.y - backL.y) || 1
           const back = scale(sub(backL, frontL), LIP / depth)
-          const a = ctx.worldToScreen(add(frontL, back))
-          const b = ctx.worldToScreen(add(frontR, back))
           ctx2d.strokeStyle = STROKE
           ctx2d.lineWidth = 1
           ctx2d.beginPath()
-          ctx2d.moveTo(a.x, a.y)
-          ctx2d.lineTo(b.x, b.y)
+          // Sliding wardrobes run on two tracks: a second line halfway to the front.
+          const sliding = run.kind === 'wardrobe' && run.wardrobe?.doors !== undefined && run.wardrobe.doors !== 'hinged'
+          for (const t of sliding ? [1, 0.5] : [1]) {
+            const a = ctx.worldToScreen(add(frontL, scale(back, t)))
+            const b = ctx.worldToScreen(add(frontR, scale(back, t)))
+            ctx2d.moveTo(a.x, a.y)
+            ctx2d.lineTo(b.x, b.y)
+          }
           ctx2d.stroke()
         }
         const p0 = pts[0]

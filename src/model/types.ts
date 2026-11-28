@@ -10,7 +10,7 @@ export interface Vec2 {
   y: number;
 }
 
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 
 // ---------------------------------------------------------------- materials
 
@@ -235,6 +235,15 @@ export interface BuiltinRun {
   /** Plinth height in metres (0 = none). */
   plinth: number;
   handle: 'bar' | 'knob' | 'groove';
+  /** Wardrobe options; present on every `kind: 'wardrobe'` run since version 3. */
+  wardrobe?: {
+    /** Reach the ceiling instead of RUN_HEIGHT.wardrobe. */
+    fullHeight: boolean;
+    doors: 'hinged' | 'sliding' | 'mirror';
+    interior: 'shelves' | 'hanging' | 'mixed';
+    /** Inspector preview: doors shown open in 3D. */
+    open: boolean;
+  };
 }
 
 // ---------------------------------------------------------------- levels

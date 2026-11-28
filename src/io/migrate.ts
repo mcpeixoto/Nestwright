@@ -10,6 +10,7 @@ function invalid(key: string, vars: Record<string, string | number> = {}): Error
  * Bring a parsed file up to PROJECT_VERSION.
  * Version 1 needs no transform of its own.
  * Version 2 adds Level.runs (built-in cabinet runs); older levels get an empty list.
+ * Version 3 adds BuiltinRun.wardrobe; wardrobe runs without it get the defaults.
  * Later versions add a step here and bump PROJECT_VERSION.
  * Optional Budget.overrides and Budget.extras are absent on older files;
  * readers treat a missing field as unset, so those files load unchanged.
@@ -40,6 +41,17 @@ export function migrate(data: unknown): unknown {
       if (level && typeof level === 'object') {
         const l = level as Record<string, unknown>
         if (!Array.isArray(l.runs)) l.runs = []
+      }
+    }
+  }
+  if (version < 3 && Array.isArray(record.levels)) {
+    for (const level of record.levels as unknown[]) {
+      const runs = level && typeof level === 'object' ? (level as Record<string, unknown>).runs : null
+      if (!Array.isArray(runs)) continue
+      for (const run of runs as unknown[]) {
+        if (!run || typeof run !== 'object') continue
+        const r = run as Record<string, unknown>
+        if (r.kind === 'wardrobe' && !r.wardrobe) r.wardrobe = { fullHeight: false, doors: 'hinged', interior: 'mixed', open: false }
       }
     }
   }

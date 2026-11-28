@@ -76,7 +76,7 @@ describe('built-in runs', () => {
     for (const level of file.levels as Record<string, unknown>[]) delete level.runs
     const out = migrate(file) as Project
     expect(out.version).toBe(PROJECT_VERSION)
-    expect(PROJECT_VERSION).toBe(2)
+    expect(PROJECT_VERSION).toBe(3)
     for (const level of out.levels) expect(level.runs).toEqual([])
   })
 

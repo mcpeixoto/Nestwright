@@ -3,6 +3,7 @@
 // into plan rectangles the plan, the 3D builder and the inspector share.
 import { add, pointInPolygon, scale } from './geometry'
 import { newId } from './ids'
+import { ceilingHeight } from './levels'
 import type { BuiltinRun, Id, Level, RunKind, RunModule, RunModuleType, Vec2, Wall } from './types'
 import { sampleFrame, wallDirection, wallFrame, wallLength } from './walls'
 
@@ -133,7 +134,34 @@ const DEFAULT_MODULES: Record<RunKind, readonly RunModuleType[]> = {
   vanity: ['basin-60', 'vanity-drawers'],
 }
 
-export function defaultModules(kind: RunKind, length: number): FitResult {
+export type WardrobeOptions = NonNullable<BuiltinRun['wardrobe']>
+
+export function wardrobeDefaults(): WardrobeOptions {
+  return { fullHeight: false, doors: 'hinged', interior: 'mixed', open: false }
+}
+
+/** Run height: a floor-to-ceiling wardrobe reaches the level's ceiling. */
+export function runHeight(run: Pick<BuiltinRun, 'kind' | 'wardrobe'>, level: Pick<Level, 'height'>): number {
+  if (run.kind === 'wardrobe' && run.wardrobe?.fullHeight) return ceilingHeight(level)
+  return RUN_HEIGHT[run.kind]
+}
+
+/** Wardrobe modules for `length`: sliding bays of about 1.8 m, or 1 m hinged pairs plus drawers. */
+function wardrobeModules(length: number, doors: WardrobeOptions['doors']): RunModule[] {
+  if (doors !== 'hinged') {
+    const n = Math.max(1, Math.round(length / 1.8))
+    return Array.from({ length: n }, () => createModule('sliding', length / n))
+  }
+  const n = Math.max(1, Math.floor(length + EPS))
+  const modules = Array.from({ length: n }, () => createModule('hinged-2', 1))
+  const rest = length - n
+  if (rest >= 0.45 - EPS) modules.push(createModule('drawers', rest))
+  return modules
+}
+
+/** Default modules of a new run; a wardrobe's depend on its doors (mirror doors slide). */
+export function defaultModules(kind: RunKind, length: number, doors: WardrobeOptions['doors'] = 'hinged'): FitResult {
+  if (kind === 'wardrobe') return fitModules(wardrobeModules(length, doors), length)
   return fitModules(
     DEFAULT_MODULES[kind].map((type) => createModule(type)),
     length,
