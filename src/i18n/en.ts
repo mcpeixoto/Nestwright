@@ -592,6 +592,7 @@ export const en = {
   Level: 'Level',
   Daylight: 'Daylight',
   '{n} fps': '{n} fps',
+  'Roof area {area}': 'Roof area {area}',
   'Pitch {n}°': 'Pitch {n}°',
   'Ridge {n}°': 'Ridge {n}°',
   'Curve {bulge} m': 'Curve {bulge} m',

@@ -594,6 +594,7 @@ export const pt: { [K in MessageKey]: string } = {
   Level: 'Piso',
   Daylight: 'Luz do dia',
   '{n} fps': '{n} fps',
+  'Roof area {area}': 'Área do telhado {area}',
   'Pitch {n}°': 'Inclinação {n}°',
   'Ridge {n}°': 'Cumeeira {n}°',
   'Curve {bulge} m': 'Curva {bulge} m',

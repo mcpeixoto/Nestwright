@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { getMaterial } from '../materials/materialCache'
 import { add, dot, normalize, perp, pointInPolygon, polygonArea, scale, sub } from '../model/geometry'
 import { clipToConvex, isConvex } from '../model/polygon'
-import { buildRoofModel, type RoofFace, type RoofModel, type RoofVertex } from '../model/roofs'
+import { buildRoofModel, exteriorWallMaterial, roofEdges, type RoofFace, type RoofModel, type RoofVertex } from '../model/roofs'
 import type { Level, MaterialRef, Roof, Vec2 } from '../model/types'
 import { mitre, prism, Sheet, sweep, type PathFrame, type ProfilePoint, type UvBasis } from './trim'
 import { metricUVs } from './uv'
@@ -22,7 +22,7 @@ export function buildRoof(roof: Roof, level: Level): THREE.Group {
   if (model.faces.length === 0) return group
   const y0 = level.elevation + level.height
   const material = getMaterial(roof.material)
-  const gableMat = getMaterial({ id: 'plaster-white' })
+  const gableMat = getMaterial(exteriorWallMaterial(level))
   const thickness = Math.max(0.02, roof.thickness || 0.08)
   for (const face of model.faces) {
     const mesh = faceMesh(face, model.cutouts, y0, thickness, face.kind === 'gable' ? gableMat : material, roof.id)
@@ -38,6 +38,7 @@ export function buildRoof(roof: Roof, level: Level): THREE.Group {
       [trim.tiles, material, 'ridge'],
       [trim.fascia, getMaterial(FASCIA), 'fascia'],
       [trim.metal, getMaterial(GUTTER), 'gutter'],
+      [trim.valley, getMaterial(GUTTER), 'valley'],
     ] as const) {
       const mesh = sheet.mesh(mat)
       if (!mesh) continue
@@ -74,60 +75,85 @@ interface Eave {
  * at the verges, and along the eaves a fascia board, a half-round gutter and a downpipe at each
  * gutter end (each corner on a hipped roof) running down the wall to the ground.
  */
-function roofTrim(model: RoofModel, y0: number, thickness: number, overhang: number, floor: number): { tiles: Sheet; fascia: Sheet; metal: Sheet } {
+function roofTrim(
+  model: RoofModel,
+  y0: number,
+  thickness: number,
+  overhang: number,
+  floor: number,
+): { tiles: Sheet; fascia: Sheet; metal: Sheet; valley: Sheet } {
   const tiles = new Sheet()
   const fascia = new Sheet()
   const metal = new Sheet()
-  const slopes = model.faces
-    .filter((f) => f.kind === 'slope')
-    .map((f) => {
-      const ring = f.ring.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.h))
-      const outer = polygonArea(ring) < 0 ? [...ring].reverse() : ring
-      const centre = new THREE.Vector3()
-      for (const p of outer) centre.add(world(p, y0))
-      centre.divideScalar(Math.max(1, outer.length))
-      const normal = faceNormal(outer)
-      return { ring: outer, normal, centre, basis: planeBasis(world(outer[0] ?? { x: 0, y: 0, h: 0 }, y0), normal) }
-    })
-    .filter((f) => f.ring.length >= 3)
-  type Edge = { face: number; a: RoofVertex; b: RoofVertex }
-  const edges = new Map<string, Edge[]>()
-  slopes.forEach((face, fi) => {
-    for (let i = 0; i < face.ring.length; i++) {
-      const a = face.ring[i]!
-      const b = face.ring[(i + 1) % face.ring.length]!
-      if (Math.hypot(b.x - a.x, b.y - a.y, b.h - a.h) < 1e-3) continue
-      const ka = key2(a.x, a.y)
-      const kb = key2(b.x, b.y)
-      const k = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
-      const list = edges.get(k) ?? []
-      list.push({ face: fi, a, b })
-      edges.set(k, list)
-    }
+  const valley = new Sheet()
+  const slopes = new Map<number, SlopeInfo>()
+  model.faces.forEach((f, fi) => {
+    if (f.kind !== 'slope') return
+    const ring = f.ring.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.h))
+    if (ring.length < 3) return
+    const outer = polygonArea(ring) < 0 ? [...ring].reverse() : ring
+    const centre = new THREE.Vector3()
+    for (const p of outer) centre.add(world(p, y0))
+    centre.divideScalar(outer.length)
+    const normal = faceNormal(outer)
+    slopes.set(fi, { normal, centre, basis: planeBasis(world(outer[0]!, y0), normal) })
   })
   const eaves: Eave[] = []
-  for (const list of edges.values()) {
-    const first = list[0]!
-    const face = slopes[first.face]!
-    const a = world(first.a, y0)
-    const b = world(first.b, y0)
-    if (list.length >= 2) {
-      const other = slopes[list[1]!.face]!
-      ridgeCap(tiles, a, b, face, other, thickness)
-      continue
+  for (const edge of roofEdges(model)) {
+    const A = slopes.get(edge.faces[0] ?? -1)
+    if (!A) continue
+    const B = slopes.get(edge.faces[1] ?? -1)
+    const a = world(edge.a, y0)
+    const b = world(edge.b, y0)
+    switch (edge.kind) {
+      case 'ridge':
+      case 'hip':
+        if (B) ridgeCap(tiles, a, b, A, B, thickness)
+        break
+      case 'valley':
+        if (B) valleyFlashing(valley, a, b, A, B, thickness)
+        break
+      case 'eave': {
+        const dir = normalize(sub({ x: edge.b.x, y: edge.b.y }, { x: edge.a.x, y: edge.a.y }))
+        let out = perp(dir)
+        const mid = { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 }
+        if (dot(out, { x: A.centre.x - mid.x, y: A.centre.z - mid.y }) > 0) out = { x: -out.x, y: -out.y }
+        eaves.push({ a: { x: edge.a.x, y: edge.a.y }, b: { x: edge.b.x, y: edge.b.y }, out })
+        break
+      }
+      case 'verge':
+        vergeStrip(tiles, a, b, A, thickness)
+        break
     }
-    if (Math.abs(first.a.h) < 1e-3 && Math.abs(first.b.h) < 1e-3) {
-      const dir = normalize(sub({ x: first.b.x, y: first.b.y }, { x: first.a.x, y: first.a.y }))
-      let out = perp(dir)
-      const mid = { x: (first.a.x + first.b.x) / 2, y: (first.a.y + first.b.y) / 2 }
-      if (dot(out, { x: face.centre.x - mid.x, y: face.centre.z - mid.y }) > 0) out = { x: -out.x, y: -out.y }
-      eaves.push({ a: { x: first.a.x, y: first.a.y }, b: { x: first.b.x, y: first.b.y }, out })
-      continue
-    }
-    vergeStrip(tiles, a, b, face, thickness)
   }
   eaveTrim(fascia, metal, eaves, y0, overhang, floor)
-  return { tiles, fascia, metal }
+  return { tiles, fascia, metal, valley }
+}
+
+/**
+ * Valley flashing: a metal V 0.3 m across the joint, 0.15 m into each face, lying 2 mm under the
+ * tile top so the tiles never z-fight with it.
+ */
+function valleyFlashing(sheet: Sheet, a: THREE.Vector3, b: THREE.Vector3, A: SlopeInfo, B: SlopeInfo, thickness: number): void {
+  const sink = mitre(A.normal, B.normal).multiplyScalar(thickness - 0.002)
+  const dA = inward(a, b, A)
+  const dB = inward(a, b, B)
+  // The wings narrow to nothing over the last 0.25 m at the top, where the joint meets a ridge
+  // or hip, so they never poke out through the faces beyond it.
+  const [low, high] = a.y <= b.y ? [a, b] : [b, a]
+  const length = low.distanceTo(high)
+  const neck = low.clone().lerp(high, Math.max(0.5, 1 - 0.25 / Math.max(length, 1e-6)))
+  const rows = (p: THREE.Vector3, wing: number) => {
+    const c = p.clone().add(sink)
+    return { c, wa: c.clone().addScaledVector(dA, wing), wb: c.clone().addScaledVector(dB, wing) }
+  }
+  const path = [rows(low, 0.15), rows(neck, 0.15), rows(high, 0)]
+  for (let i = 0; i < path.length - 1; i++) {
+    const p = path[i]!
+    const q = path[i + 1]!
+    sheet.quad(p.wa, q.wa, q.c, p.c, A.normal, 0, 0, A.basis)
+    sheet.quad(p.c, q.c, q.wb, p.wb, B.normal, 0, 0, B.basis)
+  }
 }
 
 interface SlopeInfo {
@@ -300,12 +326,16 @@ function faceMesh(
 ): THREE.Mesh | null {
   const ring = face.ring.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.h))
   if (ring.length < 3) return null
-  const holes = holesInFace(ring, cutouts)
+  const outer = polygonArea(ring) < 0 ? [...ring].reverse() : ring
+  const normal = faceNormal(outer)
+  // A gable stands vertical: its plan projection is a line, so triangulate it in its own plane.
+  const vertical = Math.abs(normal.y) < 0.1
+  const holes = vertical ? [] : holesInFace(ring, cutouts)
   const flat: number[] = []
   const verts: RoofVertex[] = []
-  const outer = polygonArea(ring) < 0 ? [...ring].reverse() : ring
   for (const p of outer) {
-    flat.push(p.x, p.y)
+    if (vertical) flat.push(...metricUv(p, outer[0]!, normal))
+    else flat.push(p.x, p.y)
     verts.push(p)
   }
   const holeStarts: number[] = []
@@ -324,7 +354,6 @@ function faceMesh(
     return null
   }
   if (indices.length < 3) return null
-  const normal = faceNormal(outer)
   const thick = face.kind === 'gable' ? Math.max(thickness, 0.12) : thickness
   const top = verts.map((p) => shift(p, normal, thick))
   const positions: number[] = []
@@ -338,24 +367,28 @@ function faceMesh(
   // Earcut winds counter-clockwise in plan (x, y), and plan y becomes world z, which mirrors
   // it: seen from above, a plan-CCW triangle is clockwise. The top face therefore takes
   // (a, c, b) and the underside (a, b, c), or the slab renders inside out (see roofWinding test).
+  // A gable is triangulated in its own (u, v) frame, so wind it by its normal instead.
   const index: number[] = []
   const base = 0
-  for (const p of top) push(p, normal)
+  const at = (p: RoofVertex) => new THREE.Vector3(p.x, p.h, p.y)
+  const agrees = (a: number, b: number, c: number) => {
+    const pa = at(verts[a]!)
+    const cr = at(verts[b]!).sub(pa).cross(at(verts[c]!).sub(pa))
+    return cr.dot(normal) > 0
+  }
+  const tris: [number, number, number][] = []
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i] ?? 0
     const b = indices[i + 1] ?? 0
     const c = indices[i + 2] ?? 0
-    index.push(base + a, base + c, base + b)
+    tris.push(vertical && agrees(a, b, c) ? [a, c, b] : [a, b, c])
   }
+  for (const p of top) push(p, normal)
+  for (const [a, b, c] of tris) index.push(base + a, base + c, base + b)
   const bottomStart = verts.length
   const down = normal.clone().multiplyScalar(-1)
   for (const p of verts) push(p, down)
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i] ?? 0
-    const b = indices[i + 1] ?? 0
-    const c = indices[i + 2] ?? 0
-    index.push(bottomStart + a, bottomStart + b, bottomStart + c)
-  }
+  for (const [a, b, c] of tris) index.push(bottomStart + a, bottomStart + b, bottomStart + c)
   // Fascia on edges that belong to only one triangle: eaves, hole rims, gable base.
   const edgeCount = new Map<string, { a: number; b: number; n: number }>()
   const addEdge = (a: number, b: number) => {
