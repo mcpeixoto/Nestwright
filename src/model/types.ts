@@ -345,6 +345,8 @@ export interface Terrain {
   }[];
   /** Plot boundary polygon (visual + budget). */
   boundary: Vec2[];
+  /** Mowed stripes on the lawn. Absent means off. */
+  stripes?: boolean;
 }
 
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog';

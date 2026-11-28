@@ -179,6 +179,7 @@ export const en = {
     'Click a wall side, floor, ceiling, roof, or a furniture material. Shift paints the ceiling. Alt-click picks up a material.',
   Terrain: 'Terrain',
   'Flatten under house': 'Flatten under house',
+  'Mowed stripes': 'Mowed stripes',
   plants: 'plants',
   water: 'water',
   Layer: 'Layer',

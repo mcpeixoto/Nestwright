@@ -181,6 +181,7 @@ export const pt: { [K in MessageKey]: string } = {
     'Clique num lado da parede, no pavimento, no teto, no telhado ou num material do mobiliário. Shift pinta o teto. Alt-clique apanha um material.',
   Terrain: 'Terreno',
   'Flatten under house': 'Nivelar sob a casa',
+  'Mowed stripes': 'Riscas de corte',
   plants: 'plantas',
   water: 'água',
   Layer: 'Camada',

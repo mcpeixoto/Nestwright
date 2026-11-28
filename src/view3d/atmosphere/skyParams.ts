@@ -1,6 +1,7 @@
 import { sunLook, TWILIGHT_RAD } from '../../model/sunLook'
 import type { ToneMapSetting } from '../../settings'
 import { linearToSrgbByte, srgbByteToLinear } from '../colorLinear'
+import { hazeColor } from './skyShape'
 import { acesFilmic, DEFAULT_TONE, toneMap } from './toneMap'
 
 /**
@@ -10,11 +11,13 @@ import { acesFilmic, DEFAULT_TONE, toneMap } from './toneMap'
  * mapping so the framebuffer lands on these sRGB bytes under the active curve. `*Light` is
  * plain sRGB→linear for the environment map (lighting, not a second tone-mapping pass).
  */
-export const NOON_ZENITH_SRGB: readonly [number, number, number] = [95, 140, 200]
-export const NOON_HORIZON_SRGB: readonly [number, number, number] = [190, 205, 220]
+// Refit for AgX (r13): a deeper zenith and a paler horizon; the haze band in skyShape.ts
+// carries the bright rim, so the gradient itself no longer has to.
+export const NOON_ZENITH_SRGB: readonly [number, number, number] = [84, 134, 204]
+export const NOON_HORIZON_SRGB: readonly [number, number, number] = [196, 208, 220]
 /** Warm orange, horizon brighter than the zenith. Tunable. */
-export const SUNSET_ZENITH_SRGB: readonly [number, number, number] = [86, 98, 156]
-export const SUNSET_HORIZON_SRGB: readonly [number, number, number] = [236, 132, 72]
+export const SUNSET_ZENITH_SRGB: readonly [number, number, number] = [74, 92, 152]
+export const SUNSET_HORIZON_SRGB: readonly [number, number, number] = [238, 140, 84]
 export const NIGHT_ZENITH_SRGB: readonly [number, number, number] = [10, 16, 40]
 export const NIGHT_HORIZON_SRGB: readonly [number, number, number] = [25, 35, 65]
 /**
@@ -77,6 +80,9 @@ export interface SkyParams {
   horizonLight: RGB
   /** sRGB→linear ground under the environment map (bounce light from below). */
   groundLight: RGB
+  /** Horizon haze band (see skyShape `hazeColor`): scene radiance for the dome, linear for the PMREM. */
+  hazeScene: RGB
+  hazeLight: RGB
   fogNear: number
   fogFar: number
   night: number
@@ -96,6 +102,8 @@ export interface SkyParams {
   /** Scene radiance that the tone mapper maps back to the cloud display bytes. */
   cloudLitScene: RGB
   cloudShadeScene: RGB
+  /** Scene radiance of a cloud base lit from below by a low sun (warm at dusk). */
+  cloudUnderScene: RGB
 }
 
 /** Cloud colours on screen. Fair-weather cumulus: near-white tops, cool grey bases. */
@@ -103,6 +111,8 @@ export const CLOUD_LIT_SRGB: readonly [number, number, number] = [246, 246, 243]
 export const CLOUD_SHADE_SRGB: readonly [number, number, number] = [160, 170, 188]
 const CLOUD_SUNSET_LIT: readonly [number, number, number] = [250, 186, 136]
 const CLOUD_SUNSET_SHADE: readonly [number, number, number] = [126, 106, 122]
+/** A cloud base under-lit by the setting sun. */
+export const CLOUD_SUNSET_UNDER: readonly [number, number, number] = [242, 150, 108]
 const CLOUD_NIGHT_LIT: readonly [number, number, number] = [72, 80, 98]
 const CLOUD_NIGHT_SHADE: readonly [number, number, number] = [30, 34, 46]
 const CLOUD_RAIN_LIT: readonly [number, number, number] = [190, 194, 200]
@@ -218,6 +228,8 @@ export function createSkyParams(): SkyParams {
     zenithLight: [...zero],
     horizonLight: [...zero],
     groundLight: [...zero],
+    hazeScene: [...zero],
+    hazeLight: [...zero],
     fogNear: CLEAR_FOG_NEAR,
     fogFar: CLEAR_FOG_FAR,
     night: 0,
@@ -233,6 +245,7 @@ export function createSkyParams(): SkyParams {
     cloudShadeDisplay: [0, 0, 0],
     cloudLitScene: [...zero],
     cloudShadeScene: [...zero],
+    cloudUnderScene: [...zero],
   }
 }
 
@@ -254,6 +267,7 @@ function writeCloudColours(out: SkyParams, weather: string, cover: number, exp: 
   out.cloudShadeDisplay = shade
   invertTone(srgbToLinear3(lit), exp, tone, out.cloudLitScene)
   invertTone(srgbToLinear3(shade), exp, tone, out.cloudShadeScene)
+  invertTone(srgbToLinear3(mix3(shade, CLOUD_SUNSET_UNDER, out.sunset)), exp, tone, out.cloudUnderScene)
 }
 
 const sceneZenith: RGB = [0, 0, 0]
@@ -310,6 +324,12 @@ export function writeSkyParams(
   out.horizonLight[0] = horizonLight[0]
   out.horizonLight[1] = horizonLight[1]
   out.horizonLight[2] = horizonLight[2]
+  const haze = hazeColor(horizon, zenith, sunset)
+  invertTone(srgbToLinear3(haze), exp, tone, out.hazeScene)
+  const hazeLight = srgbToLinear3(haze)
+  out.hazeLight[0] = hazeLight[0]
+  out.hazeLight[1] = hazeLight[1]
+  out.hazeLight[2] = hazeLight[2]
   let ground = mix3(NOON_GROUND_SRGB, SUNSET_GROUND_SRGB, sunset)
   ground = mix3(ground, OVERCAST_GROUND_SRGB, (clear ? 0 : 1) * day)
   ground = mix3(ground, NIGHT_GROUND_SRGB, night)
