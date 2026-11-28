@@ -7,6 +7,7 @@ import { reflectRoom } from '../view3d/lighting/reflectionProbe'
 import { attachFacadeWeathering } from './facadeWeathering'
 import { attachIndoorGrime } from './indoorGrime'
 import { antiTileNodes, baseSlots, baseSlotsOf } from './antiTile'
+import { applyBreakup, needsBreakup } from './floorBreakup'
 import { materialColor, materialRoughness } from 'three/tsl'
 
 const cache = new Map<string, THREE.MeshStandardMaterial>()
@@ -101,6 +102,8 @@ function interiorTwinOf(material: THREE.Material, twinKey: string): THREE.MeshSt
   twin.userData = { ...original.userData }
   delete twin.userData.outdoor
   reflectRoom(twin)
+  // clone() does not copy node slots: put the floor breakup back before slots and wrappers.
+  if (twin.userData.breakup) applyBreakup(twin)
   cache.set(twinKey, twin)
   keys.set(twin, twinKey)
   const source = pbrSources.get(original)
@@ -120,6 +123,8 @@ function twinOf(material: THREE.Material, twinKey: string): THREE.MeshStandardMa
   twin.userData = { ...original.userData, outdoor: true }
   // Outdoors reflects the sky, never the camera's room (clone() does not copy envNode anyway).
   ;(twin as THREE.MeshStandardMaterial & { envNode?: unknown }).envNode = null
+  // clone() does not copy node slots: put the floor breakup back before slots and wrappers.
+  if (twin.userData.breakup) applyBreakup(twin)
   cache.set(twinKey, twin)
   keys.set(twin, twinKey)
   // A twin cloned before the scan arrived still has the procedural maps; give it its own swap.
@@ -212,6 +217,8 @@ export function applyPbrMaps(mat: THREE.MeshStandardMaterial, source: PbrSource,
     slots.roughness.target = ormRough ?? materialRoughness
     ;(mat as NodeSlots).normalNode = tiled.normal
   }
+  // The anti-tile path replaced the slot target; wrap the scan's roughness again.
+  if (mat.userData.breakup) applyBreakup(mat)
   mat.userData = { ...mat.userData, scanned: maps.info.key }
   // Only a different set of maps needs a new program; the same set is a uniform update.
   if (mapSignature(mat) !== before) mat.needsUpdate = true
@@ -312,6 +319,8 @@ export function getMaterial(ref: MaterialRef | undefined, options?: MaterialOpti
   if (maps && mat.roughnessMap) mat.roughness = target.roughness / maps.roughMean
   // Indoor instance: reflects the camera's room capture instead of the sky (see reflectionProbe).
   reflectRoom(mat)
+  // Glossy non-metals: smudge breakup in the roughness, so SSR reflections go patchy.
+  if (def && needsBreakup(def)) applyBreakup(mat)
   cache.set(key, mat)
   keys.set(mat, key)
   mat.needsUpdate = true
