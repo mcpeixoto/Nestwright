@@ -24,8 +24,9 @@ export function buildRoof(roof: Roof, level: Level): THREE.Group {
   const material = getMaterial(roof.material)
   const gableMat = getMaterial(exteriorWallMaterial(level))
   const thickness = Math.max(0.02, roof.thickness || 0.08)
+  const centre = ringCentre(model.faces.flatMap((face) => face.ring))
   for (const face of model.faces) {
-    const mesh = faceMesh(face, model.cutouts, y0, thickness, face.kind === 'gable' ? gableMat : material, roof.id)
+    const mesh = faceMesh(face, model.cutouts, y0, thickness, face.kind === 'gable' ? gableMat : material, roof.id, centre)
     if (mesh) group.add(mesh)
   }
   for (const cut of model.cutouts) {
@@ -323,6 +324,7 @@ function faceMesh(
   thickness: number,
   material: THREE.Material,
   id: string,
+  roofCentre?: Vec2,
 ): THREE.Mesh | null {
   const ring = face.ring.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.h))
   if (ring.length < 3) return null
@@ -330,6 +332,11 @@ function faceMesh(
   const normal = faceNormal(outer)
   // A gable stands vertical: its plan projection is a line, so triangulate it in its own plane.
   const vertical = Math.abs(normal.y) < 0.1
+  // faceNormal orients by its up component, which a vertical face lacks: point it away from the roof.
+  if (vertical && roofCentre) {
+    const c = ringCentre(outer)
+    if ((c.x - roofCentre.x) * normal.x + (c.y - roofCentre.y) * normal.z < 0) normal.multiplyScalar(-1)
+  }
   const holes = vertical ? [] : holesInFace(ring, cutouts)
   const flat: number[] = []
   const verts: RoofVertex[] = []
@@ -470,6 +477,17 @@ function planeHeight(ring: RoofVertex[], x: number, y: number): number {
   if (Math.abs(n.z) < 1e-8) return a.h
   // n · (p - a) = 0, p = (x, y, h)
   return a.h - (n.x * (x - a.x) + n.y * (y - a.y)) / n.z
+}
+
+function ringCentre(points: readonly Vec2[]): Vec2 {
+  if (points.length === 0) return { x: 0, y: 0 }
+  let x = 0
+  let y = 0
+  for (const p of points) {
+    x += p.x
+    y += p.y
+  }
+  return { x: x / points.length, y: y / points.length }
 }
 
 function faceNormal(ring: RoofVertex[]): THREE.Vector3 {

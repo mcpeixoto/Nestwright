@@ -74,6 +74,23 @@ describe('roof valleys and gables', () => {
     expect(gable).toBeDefined()
   })
 
+  it('gable infill faces out of the house, so it is not culled from outside', () => {
+    const level = walled([...R].reverse(), () => ({ left: { id: 'brick-red' } }))
+    const group = buildRoof(roof('gable', R), level)
+    const gables = meshes(group).filter((m) => m.material === getMaterial({ id: 'brick-red' }))
+    expect(gables.length).toBeGreaterThan(0)
+    for (const mesh of gables) {
+      mesh.geometry.computeBoundingBox()
+      const centre = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3())
+      const pos = mesh.geometry.getAttribute('position')
+      const index = mesh.geometry.getIndex()!
+      // The first triangle is on the outer (top) face: its winding normal must point away from the roof centre (4, 3).
+      const v = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, index.getX(k)))
+      const n = v[1]!.clone().sub(v[0]!).cross(v[2]!.clone().sub(v[0]!))
+      expect(n.x * (centre.x - 4) + n.z * (centre.z - 3)).toBeGreaterThan(0)
+    }
+  })
+
   it('exteriorWallMaterial picks the most frequent outside finish', () => {
     const square = [
       { x: 0, y: 0 },
