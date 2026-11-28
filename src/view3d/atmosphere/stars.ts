@@ -7,7 +7,7 @@ export interface StarField {
   dispose(): void
 }
 
-// PHASE1-PORT: instanced sprite stand-in for the old sized THREE.Points.
+// Instanced sprite stand-in for the old sized THREE.Points.
 /**
  * WebGPU draws `THREE.Points` one pixel wide, so the stars are an instanced sprite: one
  * screen-aligned quad per star, sized in pixels like the old `sizeAttenuation: false` points.
