@@ -26,6 +26,7 @@ function ParamsSection() {
       const found = draft.items.find((entry) => entry.id === id)
       if (!found) return
       found.params[key] = value
+      if (found.catalogId === 'wardrobe-modular' && key === 'width') found.size.w = value === 'Narrow 100' ? 1.0 : value === 'Wide 200' ? 2.0 : 1.5
       if (key === 'length' && typeof value === 'number' && (found.catalogId === 'linear-pendant' || found.catalogId === 'under-cabinet-light')) found.size.w = value
       if (found.catalogId === 'vanity-unit' && key === 'width') {
         found.size.w = value === 'Narrow 60' ? 0.6 : value === 'Wide 120' ? 1.2 : 0.9
