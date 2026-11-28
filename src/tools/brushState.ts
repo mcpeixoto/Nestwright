@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { GroundLayer } from '../model/types'
-import { PLANT_SPECIES, type PlantSpecies } from '../model/terrain'
+import { FALLOFFS, PLANT_SPECIES, type Falloff, type PlantSpecies } from '../model/terrain'
 
 export type SculptMode = 'raise' | 'lower' | 'flatten' | 'smooth'
 export type WaterKind = 'pond' | 'pool' | 'stream'
@@ -15,6 +15,9 @@ export interface BrushState {
   waterKind: WaterKind
   fenceStyle: string
   fenceHeight: number
+  falloff: Falloff
+  /** Shift held: raise and lower swap. Transient, never persisted. */
+  invert: boolean
 }
 
 const listeners = new Set<() => void>()
@@ -29,6 +32,8 @@ let state: BrushState = {
   waterKind: 'pond',
   fenceStyle: 'picket',
   fenceHeight: 1.05,
+  falloff: 'smooth',
+  invert: false,
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -47,6 +52,8 @@ export function setBrush(partial: Partial<BrushState>): void {
   next.density = clamp(next.density, 0.01, 8)
   next.fenceHeight = clamp(next.fenceHeight, 0.3, 3.5)
   if (!PLANT_SPECIES.includes(next.species)) next.species = 'oak'
+  if (!FALLOFFS.includes(next.falloff)) next.falloff = 'smooth'
+  next.invert = next.invert === true
   state = next
   for (const listener of listeners) listener()
 }
@@ -69,11 +76,25 @@ export function brushRadiusFor(tool: string): number | null {
 }
 
 let stamp = 0
+let gap = 36
 
 /** Shared throttle so a pointer-move storm does not sculpt every event. */
 export function allowDab(ms = 36): boolean {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
   if (now - stamp < ms) return false
+  // A long pause means a new stroke: treat its first dab as a nominal one.
+  gap = stamp === 0 || now - stamp > 250 ? 36 : now - stamp
   stamp = now
   return true
+}
+
+/** Milliseconds between the two most recent accepted dabs (36 on a stroke's first dab). */
+export function lastDabGap(): number {
+  return gap
+}
+
+/** Call when a stroke begins so its first dab reports the nominal gap. */
+export function resetDabGap(): void {
+  stamp = 0
+  gap = 36
 }

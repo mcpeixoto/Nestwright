@@ -1,8 +1,8 @@
 import { curveHandle } from '../../model/curve'
 import { add, polygonCentroid, scale, sub } from '../../model/geometry'
-import { buildRoofModel } from '../../model/roofs'
+import { buildRoofModel, roofEdges, type RoofEdge, type RoofEdgeKind, type RoofModel } from '../../model/roofs'
 import { computeStairSteps, cutHeight } from '../../model/stairs'
-import type { Level, Stair, Vec2 } from '../../model/types'
+import type { Level, Roof, Stair, Vec2 } from '../../model/types'
 import { wallFrame, wallPolygon } from '../../model/walls'
 import { useStore } from '../../store'
 import { fillPoly, strokeLine, strokePoly } from '../draw'
@@ -90,19 +90,45 @@ function drawLevelMarks(ctx2d: CanvasRenderingContext2D, ctx: PlanDrawContext, l
   if (!useStore.getState().showRoofs) return
   if (!active && ctx.levelDisplay !== 'all') return
   for (const roof of level.roofs) {
-    const model = buildRoofModel(roof)
+    const { model, edges } = roofPlan(roof)
     const selected = ctx.selection.includes(roof.id)
     ctx2d.save()
     ctx2d.setLineDash([7, 5])
     strokePoly(ctx2d, ctx, model.footprint, selected ? '#3FB8AF' : '#8e4638', selected ? 2 : 1)
     ctx2d.restore()
     ctx2d.save()
-    ctx2d.strokeStyle = selected ? '#3FB8AF' : '#8e4638'
-    ctx2d.lineWidth = 1
-    for (const [a, b] of model.ridges) strokeLine(ctx2d, ctx, a, b)
+    for (const edge of edges) {
+      if (edge.kind === 'verge') continue
+      const style = EDGE_STYLE[edge.kind]
+      ctx2d.strokeStyle = selected ? '#C8643B' : style.color
+      ctx2d.lineWidth = style.width
+      ctx2d.setLineDash(style.dash)
+      strokeLine(ctx2d, ctx, edge.a, edge.b)
+    }
+    ctx2d.setLineDash([])
     for (const cut of model.cutouts) strokePoly(ctx2d, ctx, cut, '#6aa8c8', 1)
     ctx2d.restore()
   }
+}
+
+const EDGE_STYLE: Record<Exclude<RoofEdgeKind, 'verge'>, { color: string; width: number; dash: number[] }> = {
+  ridge: { color: '#8e4638', width: 1.5, dash: [] },
+  hip: { color: '#8e4638', width: 1, dash: [6, 4] },
+  valley: { color: '#8e4638', width: 1, dash: [6, 4] },
+  eave: { color: '#7A7065', width: 0.75, dash: [] },
+}
+
+/** Roof model and classified edges, cached per roof object so the plan does not rebuild the skeleton every frame. */
+const roofPlans = new WeakMap<Roof, { model: RoofModel; edges: RoofEdge[] }>()
+
+function roofPlan(roof: Roof): { model: RoofModel; edges: RoofEdge[] } {
+  let found = roofPlans.get(roof)
+  if (!found) {
+    const model = buildRoofModel(roof)
+    found = { model, edges: roofEdges(model) }
+    roofPlans.set(roof, found)
+  }
+  return found
 }
 
 function drawStair(ctx2d: CanvasRenderingContext2D, ctx: PlanDrawContext, stair: Stair, level: Level) {

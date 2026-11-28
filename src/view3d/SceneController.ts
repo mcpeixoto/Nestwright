@@ -67,6 +67,8 @@ interface Bucket {
   aboveSlab: number | undefined
   /** Lowest storey (ties included). Flipping it rebuilds the walls so the plinth comes and goes. */
   ground: boolean
+  /** Terrain heights the ground-floor plinths were fitted to (reference compare; undefined off the ground). */
+  terrainHeights: number[] | undefined
   elevation: number
   height: number
   slab: number
@@ -497,7 +499,10 @@ export class SceneController {
       const above = levelAbove(project, level)
       const belowStairs = below?.stairs
       const ground = level.elevation <= lowest + 1e-6
+      const terrain = ground && project.terrain.enabled ? project.terrain : undefined
+      const terrainHeights = terrain?.heights
       const others =
+        bucket.terrainHeights === terrainHeights &&
         bucket.rooms === level.rooms &&
         bucket.elevation === level.elevation &&
         bucket.ground === ground &&
@@ -517,6 +522,7 @@ export class SceneController {
           trim: resolveTrim(level.trim),
           above: above ? { rooms: roomsFor(above), slab: above.slabThickness } : undefined,
           ground,
+          terrain,
         }
         const buildFor = (wall: Level['walls'][number]): THREE.Object3D[] => {
           const objects: THREE.Object3D[] = [buildWall(wall, level, level.walls, ctx)]
@@ -586,6 +592,7 @@ export class SceneController {
         bucket.rooms = level.rooms
         bucket.elevation = level.elevation
         bucket.ground = ground
+        bucket.terrainHeights = terrainHeights
         bucket.height = level.height
         bucket.slab = level.slabThickness
       }
@@ -1067,6 +1074,7 @@ function emptyBucket(): Bucket {
     aboveWalls: undefined,
     aboveSlab: undefined,
     ground: false,
+    terrainHeights: undefined,
     elevation: Number.NaN,
     height: Number.NaN,
     slab: Number.NaN,

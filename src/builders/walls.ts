@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { getMaterial } from '../materials/materialCache'
 import { add, dist, dot, len, lerp, normalize, perp, pointInPolygon, scale, sub } from '../model/geometry'
 import { cutsSkirting, levelRooms, openingTrim, resolveTrim, roomBeside, SKIRTING, type ResolvedTrim } from '../model/trim'
-import type { Level, MaterialRef, Room, Vec2, Wall } from '../model/types'
+import { groundUnderWall } from '../model/slope'
+import type { Level, MaterialRef, Room, Terrain, Vec2, Wall } from '../model/types'
 import { JOIN_EPS, openingInterval, sampleFrame, wallFrame, wallLength, mitrePoint, type WallFrame } from '../model/walls'
 import { EAVE_DRIP, FACADE_ATTRIBUTE, NO_SPLASH, SILL_DRIP } from '../materials/facadeWeathering'
 import { buildRailing } from './railings'
@@ -27,6 +28,8 @@ export interface WallBuildContext {
   above?: CeilingAbove
   /** The lowest storey, the only one with a plinth. */
   ground?: boolean
+  /** Plot terrain under the ground storey; the plinth reaches down to it. */
+  terrain?: Terrain
 }
 
 export interface CeilingAbove {
@@ -276,7 +279,7 @@ export function buildWall(wall: Wall, level: Level, neighbours: readonly Wall[],
     group.add(mesh)
   }
   if (ctx.ground) {
-    const mesh = exteriorPlinth(wall, level, frame, others, rooms).mesh(getMaterial({ id: 'concrete' }))
+    const mesh = exteriorPlinth(wall, level, frame, others, rooms, ctx.terrain ? groundUnderWall(ctx.terrain, wall.a, wall.b) : undefined).mesh(getMaterial({ id: 'concrete' }))
     if (mesh) {
       tag(mesh, wall.id)
       mesh.userData.trim = 'plinth'
@@ -440,7 +443,14 @@ function interiorTrim(
  * Socle on the outdoor faces of a ground-floor wall. Floor-length openings break it the same
  * way they break skirting; a face that looks into a room stays bare, and railings never get one.
  */
-function exteriorPlinth(wall: Wall, level: Level, frame: WallFrame, others: readonly Wall[], rooms: readonly Room[]): Sheet {
+function exteriorPlinth(
+  wall: Wall,
+  level: Level,
+  frame: WallFrame,
+  others: readonly Wall[],
+  rooms: readonly Room[],
+  ground?: { min: number; max: number },
+): Sheet {
   const sheet = new Sheet()
   const length = frame.length
   if (length < 0.05 || wall.kind === 'railing') return sheet
@@ -450,8 +460,11 @@ function exteriorPlinth(wall: Wall, level: Level, frame: WallFrame, others: read
     const iv = openingInterval(wall, opening)
     cuts.push([iv.start, iv.end])
   }
-  // 350 mm tall, 25 mm proud of the face, 10 mm 45° chamfer on the top outer edge.
-  const height = 0.35
+  // 350 mm above the floor line, 25 mm proud of the face, 10 mm 45° chamfer on the top outer
+  // edge. On a slope it runs 50 mm below the lowest ground under the wall so the house never floats.
+  const top = level.elevation + 0.35
+  const bottom = ground ? Math.min(level.elevation, ground.min - 0.05) : level.elevation
+  const height = top - bottom
   const depth = 0.025
   const chamfer = 0.01
   const profile: ProfilePoint[] = [
@@ -461,7 +474,7 @@ function exteriorPlinth(wall: Wall, level: Level, frame: WallFrame, others: read
     [height - chamfer, depth],
     [0, depth],
   ]
-  const y = level.elevation
+  const y = bottom
   for (const side of [1, -1] as const) {
     for (const [t0, t1] of gaps(length, cuts)) {
       if (roomBeside(wall, side, (t0 + t1) / 2, rooms)) continue

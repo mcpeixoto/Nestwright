@@ -161,11 +161,25 @@ export function sampleHeight(terrain: Terrain, x: number, y: number): number {
   return a * (1 - ty) + b * ty
 }
 
-/** Smooth cosine falloff. Zero at and beyond `radius`. */
-export function brushFalloff(distance: number, radius: number): number {
+export type Falloff = 'smooth' | 'linear' | 'sharp'
+export const FALLOFFS: readonly Falloff[] = ['smooth', 'linear', 'sharp']
+
+/** Sculpted heights stay within ±HEIGHT_LIMIT metres. */
+export const HEIGHT_LIMIT = 12
+
+/** Brush falloff (cosine, linear or quadratic). Zero at and beyond `radius`. */
+export function brushFalloff(distance: number, radius: number, falloff: Falloff = 'smooth'): number {
   if (!(radius > 0) || distance >= radius || distance < 0) return 0
   const t = distance / radius
+  if (falloff === 'linear') return 1 - t
+  if (falloff === 'sharp') return (1 - t) * (1 - t)
   return 0.5 + 0.5 * Math.cos(Math.PI * t)
+}
+
+/** Height per dab scaled by the time since the last dab, so the build rate is frame-rate independent. */
+export function dabStrength(strength: number, dtMs: number, baseMs = 36): number {
+  const ratio = Number.isFinite(dtMs) && baseMs > 0 ? dtMs / baseMs : 1
+  return strength * 0.65 * Math.min(3, Math.max(0.25, ratio))
 }
 
 function brushReady(terrain: Terrain, radius: number): boolean {
@@ -178,6 +192,7 @@ function forEachBrush(
   center: Vec2,
   radius: number,
   visit: (index: number, falloff: number, ix: number, iy: number) => void,
+  shape: Falloff = 'smooth',
 ): void {
   if (!brushReady(terrain, radius)) return
   const n = terrain.resolution
@@ -193,43 +208,66 @@ function forEachBrush(
   for (let iy = iy0; iy <= iy1; iy++) {
     for (let ix = ix0; ix <= ix1; ix++) {
       const world = gridToWorld(terrain, ix, iy)
-      const falloff = brushFalloff(Math.hypot(world.x - center.x, world.y - center.y), radius)
+      const falloff = brushFalloff(Math.hypot(world.x - center.x, world.y - center.y), radius, shape)
       if (falloff <= 0) continue
       visit(gridIndex(ix, iy, n), falloff, ix, iy)
     }
   }
 }
 
-export function raise(terrain: Terrain, center: Vec2, radius: number, strength: number): void {
+export function raise(terrain: Terrain, center: Vec2, radius: number, strength: number, falloff: Falloff = 'smooth'): void {
   if (!Number.isFinite(strength) || strength === 0) return
-  forEachBrush(terrain, center, radius, (index, falloff) => {
-    terrain.heights[index] = (terrain.heights[index] ?? 0) + strength * falloff
-  })
+  forEachBrush(
+    terrain,
+    center,
+    radius,
+    (index, weight) => {
+      // Clamp to ±HEIGHT_LIMIT, but never yank a sample that other tools already put past it.
+      const current = terrain.heights[index] ?? 0
+      const next = current + strength * weight
+      terrain.heights[index] =
+        strength > 0 ? Math.min(next, Math.max(current, HEIGHT_LIMIT)) : Math.max(next, Math.min(current, -HEIGHT_LIMIT))
+    },
+    falloff,
+  )
 }
 
-export function lower(terrain: Terrain, center: Vec2, radius: number, strength: number): void {
-  raise(terrain, center, radius, -Math.abs(strength))
+export function lower(terrain: Terrain, center: Vec2, radius: number, strength: number, falloff: Falloff = 'smooth'): void {
+  raise(terrain, center, radius, -Math.abs(strength), falloff)
 }
 
 /** Move samples toward `target` (the height under the brush when the stroke began). */
-export function flatten(terrain: Terrain, center: Vec2, radius: number, target: number, strength: number): void {
+export function flatten(
+  terrain: Terrain,
+  center: Vec2,
+  radius: number,
+  target: number,
+  strength: number,
+  falloff: Falloff = 'smooth',
+): void {
   if (!Number.isFinite(target)) return
   const blend = clamp01(strength)
-  forEachBrush(terrain, center, radius, (index, falloff) => {
-    const current = terrain.heights[index] ?? 0
-    terrain.heights[index] = current + (target - current) * blend * falloff
-  })
+  forEachBrush(
+    terrain,
+    center,
+    radius,
+    (index, weight) => {
+      const current = terrain.heights[index] ?? 0
+      terrain.heights[index] = current + (target - current) * blend * weight
+    },
+    falloff,
+  )
 }
 
 /** Box-blur samples inside the brush, then blend back by `strength`. */
-export function smooth(terrain: Terrain, center: Vec2, radius: number, strength: number): void {
+export function smooth(terrain: Terrain, center: Vec2, radius: number, strength: number, falloff: Falloff = 'smooth'): void {
   if (!brushReady(terrain, radius)) return
   const blend = clamp01(strength)
   if (blend <= 0) return
   const copy = terrain.heights.slice()
   const n = terrain.resolution
   const cell = Math.max(terrain.width, terrain.depth) / n
-  forEachBrush(terrain, center, radius, (index, falloff, ix, iy) => {
+  forEachBrush(terrain, center, radius, (index, weight, ix, iy) => {
     const reach = radius
     const radCells = Math.max(1, Math.ceil(reach / Math.max(cell, 1e-6)))
     const step = Math.max(1, Math.floor(radCells / 6))
@@ -248,8 +286,8 @@ export function smooth(terrain: Terrain, center: Vec2, radius: number, strength:
     }
     if (count === 0) return
     const current = copy[index] ?? 0
-    terrain.heights[index] = current + (sum / count - current) * blend * falloff
-  })
+    terrain.heights[index] = current + (sum / count - current) * blend * weight
+  }, falloff)
 }
 
 /** Set every height sample to `height`. */

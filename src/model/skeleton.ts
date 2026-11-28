@@ -1,5 +1,5 @@
 import { cross, dist, dot, len, normalize, perp, polygonArea, sub } from './geometry'
-import { cleanRing, convexHull } from './polygon'
+import { cleanRing } from './polygon'
 import type { Vec2 } from './types'
 
 export interface SkelVertex {
@@ -315,25 +315,36 @@ function uniqueEdges(ids: number[]): number[] {
   return out
 }
 
+/**
+ * Each face is monotone along its own edge: the edge a→b, then every other skeleton point
+ * walked back from b to a by its position along the edge. A convex hull would bridge the
+ * notch of a concave face (an L's long side) and overlap its neighbours.
+ */
 function facesFrom(ring: Vec2[], points: SkelPoint[]): SkelFace[] {
   const faces: SkelFace[] = []
   for (let edge = 0; edge < ring.length; edge++) {
-    const mine = points.filter((p) => p.edges.includes(edge))
-    const hull = convexHull(mine)
-    if (hull.length < 3) return []
-    const ringPts: SkelVertex[] = hull.map((p) => {
-      let best = mine[0]
-      let bestD = Infinity
-      for (const candidate of mine) {
-        const d = dist(candidate, p)
-        if (d < bestD) {
-          bestD = d
-          best = candidate
-        }
-      }
-      return { x: p.x, y: p.y, time: best?.time ?? 0 }
+    const a = ring[edge]!
+    const b = ring[(edge + 1) % ring.length]!
+    const dir = normalize(sub(b, a))
+    const span = dot(sub(b, a), dir)
+    const others: SkelPoint[] = []
+    for (const p of points) {
+      if (!p.edges.includes(edge)) continue
+      if (dist(p, a) < 1e-6 || dist(p, b) < 1e-6) continue
+      if (others.some((q) => dist(q, p) < 1e-6)) continue
+      others.push(p)
+    }
+    const along = (p: Vec2) => dot(sub(p, a), dir)
+    others.sort((p, q) => {
+      const d = along(q) - along(p)
+      if (Math.abs(d) > 1e-9) return d
+      // Same position along the edge: rising out of b, falling back into a.
+      return along(p) > span / 2 ? p.time - q.time : q.time - p.time
     })
-    faces.push({ ring: ringPts })
+    if (others.length < 1) return []
+    faces.push({
+      ring: [{ x: a.x, y: a.y, time: 0 }, { x: b.x, y: b.y, time: 0 }, ...others.map((p) => ({ x: p.x, y: p.y, time: p.time }))],
+    })
   }
   return faces
 }

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { bulgeLimit } from '../../../model/curve'
+import { buildRoofModel, roofSurfaceArea } from '../../../model/roofs'
 import type { RoofShape, StairShape } from '../../../model/types'
+import { formatArea } from '../../../model/units'
 import { selectActiveLevel, useStore } from '../../../store'
 import { halfWallHeight, setHalfWallHeight, setWallDrawKind, wallDrawKind, type WallDrawKind } from '../../../tools/wallOptions'
 import { MaterialPicker } from '../../MaterialPicker'
@@ -11,7 +13,7 @@ import { T } from '../../../i18n/T'
 import { useTranslate } from '../../../i18n'
 
 const STAIR_SHAPES: StairShape[] = ['straight', 'l-shape', 'u-shape', 'spiral']
-const ROOF_SHAPES: RoofShape[] = ['flat', 'shed', 'gable', 'hip', 'mansard', 'dome']
+const ROOF_SHAPES: RoofShape[] = ['flat', 'shed', 'gable', 'cross-gable', 'hip', 'mansard', 'dome']
 
 function StairSection({ selection }: InspectorSectionProps) {
   const tr = useTranslate()
@@ -112,6 +114,7 @@ function RoofSection({ selection }: InspectorSectionProps) {
   const tr = useTranslate()
   const id = selection[0] ?? ''
   const level = useStore(selectActiveLevel)
+  const units = useStore((s) => s.project.units)
   const roof = level?.roofs.find((item) => item.id === id)
   if (!roof) return null
   const pitchDeg = Math.round((roof.pitch * 180) / Math.PI)
@@ -137,6 +140,7 @@ function RoofSection({ selection }: InspectorSectionProps) {
           ))}
         </select>
       </label>
+      <p className="readout">{tr('Roof area {area}', { area: formatArea(roofSurfaceArea(buildRoofModel(roof)), units) })}</p>
       <label className="field">
         {tr('Pitch {n}°', { n: pitchDeg })}
         <input

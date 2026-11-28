@@ -1,8 +1,10 @@
-import { dist, polygonArea } from '../model/geometry'
+import { dist } from '../model/geometry'
+import { cornerDragSnap, insertCorner, MIN_PLOT_CORNERS, nearestEdge, plotArea, removeCorner } from '../model/plotEdit'
 import type { Vec2 } from '../model/types'
 import { formatArea } from '../model/units'
 import { useStore } from '../store'
 import { registerShortcut } from '../ui/shortcuts'
+import { screenTol } from '../plan2d/snap'
 import { fill } from '../i18n'
 import { useSettings } from '../settings'
 import { createChain, strokeChain, type ChainSnapshot } from './chain'
@@ -10,6 +12,8 @@ import { icon } from './icons'
 import { registerTool } from './registry'
 
 let drag = -1
+let dragMoved = false
+let dragLabel = 'Move plot corner'
 
 function hitVertex(point: Vec2): number {
   const boundary = useStore.getState().project.terrain.boundary
@@ -43,16 +47,86 @@ export function boundaryPreview(): ChainSnapshot {
   return chain.snapshot()
 }
 
-export function boundaryPointer(phase: 'down' | 'move' | 'up', point: Vec2): void {
+export interface BoundaryPointerOptions {
+  /** Alt turns the axis snap of a dragged corner off. */
+  alt?: boolean
+  /** Plan zoom, for the edge hit tolerance of a double-click. Omitted in 3D. */
+  zoom?: number
+}
+
+/** A second click this soon, on the same spot, is a double-click (wallChain uses the same distance). */
+const DOUBLE_CLICK_MS = 400
+const DOUBLE_CLICK_DIST = 0.15
+
+let lastDown: { time: number; point: Vec2 } | null = null
+
+function plotMessage(): void {
+  const state = useStore.getState()
+  const area = plotArea(state.project.terrain.boundary)
+  state.setMessage(fill(useSettings.getState().language, 'Plot {area}', { area: formatArea(area, state.project.units) }))
+}
+
+/** A drag after 'Add plot corner' folds into that step, so add-and-place is one undo. */
+function startDrag(index: number, label = 'Move plot corner'): void {
+  drag = index
+  dragLabel = label
+  dragMoved = label !== 'Move plot corner'
+  useStore.getState().beginStroke(label)
+}
+
+/** Double-click on a corner removes it; on an edge it adds a corner and starts dragging it. */
+function doubleClick(point: Vec2, options: BoundaryPointerOptions): boolean {
+  const state = useStore.getState()
+  const boundary = state.project.terrain.boundary
+  if (boundary.length < MIN_PLOT_CORNERS) return false
+  const vertex = hitVertex(point)
+  const edge = vertex >= 0 ? null : nearestEdge(boundary, point, screenTol(options.zoom ?? 1, 10))
+  if (vertex < 0 && !edge) return false
+  // The first click of the pair may have started a new chain on the edge: drop it.
+  chain.reset()
+  if (vertex >= 0) {
+    if (boundary.length <= MIN_PLOT_CORNERS) {
+      state.setMessage(fill(useSettings.getState().language, 'A plot needs at least 3 corners', {}))
+      return true
+    }
+    state.apply('Remove plot corner', (draft) => {
+      draft.terrain.boundary = removeCorner(draft.terrain.boundary, vertex)
+    }, { coalesce: false })
+    plotMessage()
+    return true
+  }
+  if (!edge) return false
+  state.apply('Add plot corner', (draft) => {
+    draft.terrain.boundary = insertCorner(draft.terrain.boundary, edge.index, edge.point)
+  }, { coalesce: false })
+  plotMessage()
+  startDrag(edge.index + 1, 'Add plot corner')
+  return true
+}
+
+export function boundaryPointer(phase: 'down' | 'move' | 'up', point: Vec2, options: BoundaryPointerOptions = {}): void {
   if (phase === 'up') {
+    if (drag >= 0) useStore.getState().endStroke()
     drag = -1
     return
   }
   if (phase === 'down') {
+    const pending = chain.snapshot().points.length
+    if (pending <= 1) {
+      const now = Date.now()
+      const previous = lastDown
+      lastDown = { time: now, point: { x: point.x, y: point.y } }
+      if (previous && now - previous.time <= DOUBLE_CLICK_MS && dist(previous.point, point) <= DOUBLE_CLICK_DIST) {
+        lastDown = null
+        if (drag >= 0) useStore.getState().endStroke()
+        drag = -1
+        if (doubleClick(point, options)) return
+      }
+    }
     const drawing = chain.snapshot().points.length > 0
     const vertex = drawing ? -1 : hitVertex(point)
     if (vertex >= 0) {
-      drag = vertex
+      startDrag(vertex)
       return
     }
     chain.add(point)
@@ -60,12 +134,22 @@ export function boundaryPointer(phase: 'down' | 'move' | 'up', point: Vec2): voi
   }
   if (drag >= 0) {
     const index = drag
-    useStore.getState().apply('Move plot corner', (draft) => {
-      const corner = draft.terrain.boundary[index]
-      if (!corner) return
-      corner.x = point.x
-      corner.y = point.y
-    })
+    const boundary = useStore.getState().project.terrain.boundary
+    const target = cornerDragSnap(point, boundary, index, options.alt ? 0 : 0.1)
+    // The first move of a drag starts its own undo step, even right after another drag.
+    const first = !dragMoved
+    dragMoved = true
+    useStore.getState().apply(
+      dragLabel,
+      (draft) => {
+        const corner = draft.terrain.boundary[index]
+        if (!corner) return
+        corner.x = target.x
+        corner.y = target.y
+      },
+      first ? { coalesce: false } : undefined,
+    )
+    plotMessage()
     return
   }
   chain.hover(point)
@@ -88,22 +172,23 @@ registerTool({
   activate() {
     chain.reset()
     drag = -1
-    const state = useStore.getState()
-    const area = Math.abs(polygonArea(state.project.terrain.boundary))
-    state.setMessage(fill(useSettings.getState().language, 'Plot {area}', { area: formatArea(area, state.project.units) }))
+    lastDown = null
+    plotMessage()
   },
   deactivate() {
     chain.reset()
+    if (drag >= 0) useStore.getState().endStroke()
     drag = -1
+    lastDown = null
   },
   onPointerDown(ctx) {
-    boundaryPointer('down', ctx.point)
+    boundaryPointer('down', ctx.point, { alt: ctx.alt, zoom: ctx.transform.zoom })
   },
   onPointerMove(ctx) {
-    boundaryPointer('move', ctx.point)
+    boundaryPointer('move', ctx.point, { alt: ctx.alt, zoom: ctx.transform.zoom })
   },
   onPointerUp(ctx) {
-    boundaryPointer('up', ctx.point)
+    boundaryPointer('up', ctx.point, { alt: ctx.alt, zoom: ctx.transform.zoom })
   },
   onKeyDown(ctx) {
     if (chain.key(ctx.key)) ctx.handled = true
