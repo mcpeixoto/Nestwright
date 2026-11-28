@@ -5,6 +5,7 @@ import { albedoTint, loadPbrMaps, pbrScalars, type PbrMaps } from './pbrTextures
 import { getPatternTextures } from './textures'
 import { reflectRoom } from '../view3d/lighting/reflectionProbe'
 import { attachFacadeWeathering } from './facadeWeathering'
+import { attachIndoorGrime } from './indoorGrime'
 
 const cache = new Map<string, THREE.MeshStandardMaterial>()
 /** Cache key of every material this module handed out, so an outdoor twin can be found from a mesh. */
@@ -21,23 +22,30 @@ export interface MaterialOptions {
    * faces of walls. Needs the `weather` vertex attribute (see facadeWeathering).
    */
   facade?: boolean
+  /**
+   * An indoor twin with skirting/corner grime for the room faces of walls. Needs the `grime`
+   * vertex attribute (see indoorGrime). Ignored with `outdoor`/`facade`.
+   */
+  interior?: boolean
 }
 
 const OUTDOOR_SUFFIX = '|outdoor'
 // Ends in OUTDOOR_SUFFIX: a facade twin is an outdoor twin, so weather and outdoor lights take it.
 const FACADE_SUFFIX = '|facade' + OUTDOOR_SUFFIX
+const INTERIOR_SUFFIX = '|interior'
 
 export function materialCacheKey(ref: MaterialRef | undefined, options?: MaterialOptions): string {
   const id = ref?.id || 'plaster-white'
   const tint = ref?.tint ?? ''
   const scale = ref?.scale && ref.scale > 0 ? ref.scale : 1
-  const suffix = options?.facade ? FACADE_SUFFIX : options?.outdoor ? OUTDOOR_SUFFIX : ''
+  const suffix = options?.facade ? FACADE_SUFFIX : options?.outdoor ? OUTDOOR_SUFFIX : options?.interior ? INTERIOR_SUFFIX : ''
   return `${id}|${tint}|${scale}${suffix}`
 }
 
 function baseKey(key: string): string {
   if (key.endsWith(FACADE_SUFFIX)) return key.slice(0, -FACADE_SUFFIX.length)
   if (key.endsWith(OUTDOOR_SUFFIX)) return key.slice(0, -OUTDOOR_SUFFIX.length)
+  if (key.endsWith(INTERIOR_SUFFIX)) return key.slice(0, -INTERIOR_SUFFIX.length)
   return key
 }
 
@@ -58,7 +66,7 @@ export function isOutdoorMaterial(material: THREE.Material | null | undefined): 
 export function outdoorVariant<T extends THREE.Material>(material: T): T | THREE.MeshStandardMaterial {
   const key = keys.get(material)
   if (key === undefined || key.endsWith(OUTDOOR_SUFFIX)) return material
-  return twinOf(material, key + OUTDOOR_SUFFIX)
+  return twinOf(material, baseKey(key) + OUTDOOR_SUFFIX)
 }
 
 /**
@@ -70,6 +78,32 @@ export function facadeVariant<T extends THREE.Material>(material: T): T | THREE.
   if (key === undefined || key.endsWith(FACADE_SUFFIX)) return material
   const twin = twinOf(material, baseKey(key) + FACADE_SUFFIX)
   attachFacadeWeathering(twin)
+  return twin
+}
+
+/**
+ * The grimy indoor twin of a cached library material, for room faces of walls. A material this
+ * cache did not create is returned as it is.
+ */
+export function interiorVariant<T extends THREE.Material>(material: T): T | THREE.MeshStandardMaterial {
+  const key = keys.get(material)
+  if (key === undefined || key.endsWith(INTERIOR_SUFFIX) || key.endsWith(OUTDOOR_SUFFIX)) return material
+  return interiorTwinOf(material, key + INTERIOR_SUFFIX)
+}
+
+function interiorTwinOf(material: THREE.Material, twinKey: string): THREE.MeshStandardMaterial {
+  const hit = cache.get(twinKey)
+  if (hit) return hit
+  const original = cache.get(baseKey(twinKey)) ?? (material as unknown as THREE.MeshStandardMaterial)
+  const twin = original.clone()
+  twin.userData = { ...original.userData }
+  delete twin.userData.outdoor
+  reflectRoom(twin)
+  cache.set(twinKey, twin)
+  keys.set(twin, twinKey)
+  const source = pbrSources.get(original)
+  if (source) requestPbr(twin, source)
+  attachIndoorGrime(twin)
   return twin
 }
 
@@ -175,6 +209,7 @@ function requestPbr(mat: THREE.MeshStandardMaterial, source: PbrSource): void {
 export function getMaterial(ref: MaterialRef | undefined, options?: MaterialOptions): THREE.MeshStandardMaterial {
   if (options?.facade) return facadeVariant(getMaterial(ref)) as THREE.MeshStandardMaterial
   if (options?.outdoor) return outdoorVariant(getMaterial(ref)) as THREE.MeshStandardMaterial
+  if (options?.interior) return interiorVariant(getMaterial(ref)) as THREE.MeshStandardMaterial
   const id = ref?.id || 'plaster-white'
   const tint = ref?.tint ?? ''
   const scale = ref?.scale && ref.scale > 0 ? ref.scale : 1

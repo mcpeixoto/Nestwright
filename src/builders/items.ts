@@ -17,6 +17,7 @@ function lampLightData(light: THREE.Light, candela: number): void {
   light.intensity = candela * lampSceneGain(1)
 }
 import type { Item, MaterialRef } from '../model/types'
+import { hashString } from '../model/terrain'
 import { metricUVs } from './uv'
 
 function tag(obj: THREE.Object3D, id: string) {
@@ -35,6 +36,18 @@ function fallback(item: Item): THREE.Object3D {
   mesh.castShadow = true
   mesh.receiveShadow = true
   return mesh
+}
+
+/** Per-item tint steps: two identical chairs differ by a barely visible ±3 % (never brighter). */
+const TINT_STEPS = [0.97, 0.985, 1] as const
+
+/** `tint` (default white) scaled in sRGB by one of TINT_STEPS chosen by `seed`, as `#rrggbb`. */
+export function varyTint(tint: string | undefined, seed: string): string {
+  const factor = TINT_STEPS[hashString(seed) % TINT_STEPS.length] ?? 1
+  const hex = new THREE.Color(tint ?? '#ffffff').getHex(THREE.SRGBColorSpace)
+  const channel = (shift: number) => Math.round(((hex >> shift) & 0xff) * factor)
+  const out = (channel(16) << 16) | (channel(8) << 8) | channel(0)
+  return '#' + out.toString(16).padStart(6, '0')
 }
 
 /** Delegates to the catalog. Unknown ids become a box so later packs still show up. */
@@ -62,7 +75,8 @@ export function buildItem(item: Item): THREE.Group {
     const slots = new Set([...Object.keys(entry.materialSlots), ...Object.keys(item.materials)])
     for (const slot of slots) {
       const ref: MaterialRef = item.materials[slot] ?? entry.materialSlots[slot] ?? { id: 'plaster-white' }
-      materials[slot] = getMaterial(ref)
+      // Lamp shades carry their nits in the colour; keep lighting exact.
+      materials[slot] = entry.category === 'lighting' ? getMaterial(ref) : getMaterial({ ...ref, tint: varyTint(ref.tint, item.id + slot) })
     }
     const built = entry.build({
       size: item.size,
