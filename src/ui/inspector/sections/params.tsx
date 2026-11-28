@@ -27,6 +27,9 @@ function ParamsSection() {
       if (!found) return
       found.params[key] = value
       if (key === 'length' && typeof value === 'number' && (found.catalogId === 'linear-pendant' || found.catalogId === 'under-cabinet-light')) found.size.w = value
+      if (found.catalogId === 'vanity-unit' && key === 'width') {
+        found.size.w = value === 'Narrow 60' ? 0.6 : value === 'Wide 120' ? 1.2 : 0.9
+      }
     })
   }
   return (
