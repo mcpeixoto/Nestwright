@@ -20,7 +20,7 @@ import { PlantField } from '../terrain/plants'
 import { qualityProfile } from '../render/quality'
 import { useSettings } from '../../settings'
 import { createSurround, type Surround } from '../terrain/surround'
-import { createSplatMaterial, disposeSplatMaterial } from '../terrain/textures'
+import { createSplatMaterial, disposeSplatMaterial, setLawnStripes } from '../terrain/textures'
 
 const OUTSIDE = new Set([
   'terrain-sculpt',
@@ -158,7 +158,7 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
   const plants = new PlantField()
   ctx.scene.add(plants.group)
   const grass = new GrassField()
-  ctx.scene.add(grass.mesh)
+  for (const blades of grass.meshes) ctx.scene.add(blades)
   const features = new OutsideFeatures()
   ctx.scene.add(features.group)
 
@@ -199,6 +199,7 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
     if (!terrain) return
     const mode = distantGroundMode(current.kind)
     const enabled = mode === 'meadow' && terrain.enabled !== false && terrain.resolution >= 1
+    setLawnStripes(terrain.stripes === true)
     flat.mesh.visible = mode === 'meadow' && !enabled
     surround.group.visible = true
     try {
@@ -398,7 +399,7 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
       disposeSplatMaterial(material)
       plants.dispose()
       ctx.scene.remove(plants.group)
-      ctx.scene.remove(grass.mesh)
+      for (const blades of grass.meshes) ctx.scene.remove(blades)
       grass.dispose()
       features.dispose()
       ctx.scene.remove(features.group)

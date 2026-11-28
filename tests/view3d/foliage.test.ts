@@ -305,14 +305,16 @@ describe('grass placement', () => {
     grass.update(camera)
     const { clumps, triangles } = grass.stats()
     expect(clumps).toBeGreaterThan(300)
-    expect(triangles).toBe(clumps * 30)
-    const a = grass.mesh.geometry.getAttribute('grassA')
-    for (let i = 0; i < clumps; i++) {
-      const x = a.getX(i)
-      const z = a.getZ(i)
-      // The clump sits 1 cm into the ground, so allow that much past the radius.
-      expect(Math.hypot(x - 2, a.getY(i) - 1.6, z + 6)).toBeLessThanOrEqual(12.02)
-      expect(Math.abs(x) < 4 && Math.abs(z) < 3).toBe(false)
+    expect(triangles).toBe(grass.meshes.reduce((sum, m) => sum + m.count * (m.geometry.getIndex()!.count / 3), 0))
+    for (const mesh of grass.meshes) {
+      const a = mesh.geometry.getAttribute('grassA')
+      for (let i = 0; i < mesh.count; i++) {
+        const x = a.getX(i)
+        const z = a.getZ(i)
+        // The clump sits 1 cm into the ground, so allow that much past the radius.
+        expect(Math.hypot(x - 2, a.getY(i) - 1.6, z + 6)).toBeLessThanOrEqual(12.02)
+        expect(Math.abs(x) < 4 && Math.abs(z) < 3).toBe(false)
+      }
     }
     // Off when the tier has no grass.
     grass.sync(project, 'meadow', null)
