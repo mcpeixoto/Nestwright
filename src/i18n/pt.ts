@@ -1185,4 +1185,5 @@ export const pt: { [K in MessageKey]: string } = {
   'Add level': 'Adicionar piso',
   'Not enough room here': 'Não há espaço aqui',
   Snap: 'Ajuste',
+  'Dress room': 'Decorar divisão',
 }

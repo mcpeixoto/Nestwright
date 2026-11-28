@@ -3,6 +3,7 @@ import { hasModel, subscribeModels } from '../../../catalog/models'
 import { getEntry } from '../../../catalog/registry'
 import { catalogName, slotLabelKey } from '../../../i18n/catalog'
 import { useTranslate } from '../../../i18n'
+import { touchItem } from '../../../model/dress'
 import { formatMoney } from '../../../model/money'
 import { useSettings } from '../../../settings'
 import { selectActiveLevel, useStore } from '../../../store'
@@ -38,7 +39,10 @@ function ItemSection() {
         onCommit={(value) =>
           patchLevel('Item size', (draft) => {
             const found = draft.items.find((entry) => entry.id === id)
-            if (found && value > 0.05) found.size.w = value
+            if (found && value > 0.05) {
+              found.size.w = value
+              touchItem(found)
+            }
           })
         }
       />
@@ -48,7 +52,10 @@ function ItemSection() {
         onCommit={(value) =>
           patchLevel('Item size', (draft) => {
             const found = draft.items.find((entry) => entry.id === id)
-            if (found && value > 0.05) found.size.d = value
+            if (found && value > 0.05) {
+              found.size.d = value
+              touchItem(found)
+            }
           })
         }
       />
@@ -58,7 +65,10 @@ function ItemSection() {
         onCommit={(value) =>
           patchLevel('Item size', (draft) => {
             const found = draft.items.find((entry) => entry.id === id)
-            if (found && value > 0.05) found.size.h = value
+            if (found && value > 0.05) {
+              found.size.h = value
+              touchItem(found)
+            }
           })
         }
       />
@@ -68,7 +78,10 @@ function ItemSection() {
         onCommit={(value) =>
           patchLevel('Rotate', (draft) => {
             const found = draft.items.find((entry) => entry.id === id)
-            if (found) found.rotation = (value * Math.PI) / 180
+            if (found) {
+              found.rotation = (value * Math.PI) / 180
+              touchItem(found)
+            }
           })
         }
       />
@@ -79,7 +92,10 @@ function ItemSection() {
         onCommit={(value) =>
           patchLevel('Item elevation', (draft) => {
             const found = draft.items.find((entry) => entry.id === id)
-            if (found) found.elevation = value
+            if (found) {
+              found.elevation = value
+              touchItem(found)
+            }
           })
         }
       />
@@ -90,7 +106,10 @@ function ItemSection() {
             onChange={(next) =>
               patchLevel('Item material', (draft) => {
                 const found = draft.items.find((entry) => entry.id === id)
-                if (found) found.materials[slot] = next
+                if (found) {
+                  found.materials[slot] = next
+                  touchItem(found)
+                }
               })
             }
           />

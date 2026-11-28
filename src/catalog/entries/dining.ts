@@ -7,6 +7,7 @@ const ref = (id: string) => ({ id })
 const entries: CatalogEntry[] = [
   {
     id: 'round-table',
+    roomTags: ['dining', 'kitchen'],
     name: 'Round table',
     category: 'dining',
     tags: ['table'],
@@ -28,6 +29,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'extendable-table',
+    roomTags: ['dining', 'kitchen'],
     name: 'Extendable table',
     category: 'dining',
     tags: ['table'],
@@ -93,6 +95,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'buffet',
+    roomTags: ['dining', 'kitchen'],
     name: 'Buffet',
     category: 'dining',
     tags: ['storage'],

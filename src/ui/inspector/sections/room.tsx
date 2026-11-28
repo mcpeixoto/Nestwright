@@ -1,4 +1,6 @@
+import { getEntry } from '../../../catalog/registry'
 import { roomNetArea } from '../../../model/areas'
+import { applyDress } from '../../../model/dress'
 import { formatArea } from '../../../model/units'
 import type { MaterialRef, RoomType } from '../../../model/types'
 import { roomsFor, selectActiveLevel, useStore } from '../../../store'
@@ -90,6 +92,9 @@ function RoomSection() {
           }
         />
       </label>
+      <button type="button" onClick={() => patchLevel('Dress room', (draft) => applyDress(draft, room, getEntry))}>
+        <T k="Dress room" />
+      </button>
       <p className="readout">
         {tr('Net area {area}', { area: formatArea(roomNetArea(level, room), units) })}
         <br />

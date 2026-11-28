@@ -317,6 +317,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'kitchen-island',
+    roomTags: ['kitchen'],
     name: 'Kitchen island',
     category: 'kitchen',
     tags: ['kitchen', 'cabinet'],

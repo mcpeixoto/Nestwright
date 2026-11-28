@@ -1182,6 +1182,7 @@ export const en = {
   'Add level': 'Add level',
   'Not enough room here': 'Not enough room here',
   Snap: 'Snap',
+  'Dress room': 'Dress room',
 } as const
 
 export type MessageKey = keyof typeof en
