@@ -48,6 +48,7 @@ const entries: CatalogEntry[] = [
     name: 'Console table',
     category: 'hall',
     tags: ['hall', 'table'],
+    roomTags: ['hall', 'living'],
     defaultSize: { w: 1.1, d: 0.35, h: 0.8 },
     surface: { height: 0.8 },
     price: 240,

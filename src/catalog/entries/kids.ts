@@ -11,6 +11,7 @@ const entries: CatalogEntry[] = [
     name: 'Toddler bed',
     category: 'kids',
     tags: ['kids', 'sleep'],
+    roomTags: ['kids'],
     defaultSize: { w: 1.5, d: 0.75, h: 0.6 },
     price: 260,
     materialSlots: { frame: ref('oak-whitewashed'), linen: ref('fabric-linen') },
