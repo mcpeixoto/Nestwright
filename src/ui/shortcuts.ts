@@ -82,7 +82,9 @@ export function matchesShortcut(event: KeyboardEvent, keys: string): boolean {
     (key === 'tab' && event.key === 'Tab') ||
     (key === 'escape' && event.key === 'Escape') ||
     (key === 'enter' && event.key === 'Enter') ||
-    event.key.toLowerCase() === key
+    event.key.toLowerCase() === key ||
+    // On macOS Option turns C into "ç", so an alt chord matches the physical key.
+    (mods.has('alt') && /^[a-z]$/.test(key) && event.code === `Key${key.toUpperCase()}`)
   if (!keyMatch) return false
   if (mods.has('shift') !== event.shiftKey) {
     const shiftedSymbol = event.key === key && event.key.length === 1 && event.key !== event.key.toLowerCase()

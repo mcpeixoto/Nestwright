@@ -22,6 +22,7 @@ import './plot-boundary'
 import './path'
 import './ivy'
 import './balcony'
+import './run'
 
 export { getTool, listTools, registerTool } from './registry'
 export type { Tool, ToolContext } from './types'

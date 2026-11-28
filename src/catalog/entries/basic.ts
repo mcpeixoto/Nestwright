@@ -5,6 +5,8 @@ import { registerEntries } from '../registry'
 import type { BuildContext, CatalogEntry } from '../types'
 
 const ref = (id: string) => ({ id })
+// Positional, so preset ids never look like catalog ids to the content pipeline's id scan.
+const preset = (id: string, name: string, slots: Record<string, { id: string }>) => ({ id, name, slots })
 
 function group(): THREE.Group {
   return new THREE.Group()
@@ -88,6 +90,12 @@ const entries: CatalogEntry[] = [
     defaultSize: { w: 2.2, d: 0.9, h: 0.82 },
     price: 890,
     materialSlots: { fabric: ref('fabric-linen'), legs: ref('walnut-planks') },
+    presets: [
+      preset('linen', 'Linen', { fabric: ref('fabric-linen'), legs: ref('walnut-planks') }),
+      preset('forest', 'Forest velvet', { fabric: ref('fabric-velvet-green'), legs: ref('metal-black') }),
+      preset('rust', 'Rust velvet', { fabric: ref('velvet-rust'), legs: ref('walnut-planks') }),
+      preset('tan', 'Tan leather', { fabric: ref('leather-tan'), legs: ref('metal-black') }),
+    ],
     build: (ctx) => sofa(ctx, true),
   },
   {
@@ -98,6 +106,11 @@ const entries: CatalogEntry[] = [
     defaultSize: { w: 0.86, d: 0.86, h: 0.8 },
     price: 420,
     materialSlots: { fabric: ref('fabric-velvet-green'), legs: ref('walnut-planks') },
+    presets: [
+      preset('forest', 'Forest velvet', { fabric: ref('fabric-velvet-green'), legs: ref('walnut-planks') }),
+      preset('boucle', 'Bouclé wool', { fabric: ref('boucle'), legs: ref('oak-planks') }),
+      preset('black', 'Black leather', { fabric: ref('leather-black'), legs: ref('metal-black') }),
+    ],
     build: (ctx) => sofa(ctx, true),
   },
   {
@@ -110,6 +123,10 @@ const entries: CatalogEntry[] = [
     surface: { height: 0.4 },
     price: 240,
     materialSlots: { top: ref('oak-planks'), legs: ref('metal-black') },
+    presets: [
+      preset('oak', 'Oak', { top: ref('oak-planks'), legs: ref('metal-black') }),
+      preset('marble', 'Marble top', { top: ref('marble'), legs: ref('metal-brass') }),
+    ],
     build: (ctx) => {
       const g = table(ctx, 0.04)
       part(g, mat(ctx, 'top'), ctx.size.w * 0.8, 0.02, ctx.size.d * 0.7, 0, 0.16, 0, 0.006)
@@ -126,6 +143,11 @@ const entries: CatalogEntry[] = [
     surface: { height: 0.75 },
     price: 640,
     materialSlots: { top: ref('oak-planks'), legs: ref('walnut-planks') },
+    presets: [
+      preset('oak', 'Oak', { top: ref('oak-planks'), legs: ref('walnut-planks') }),
+      preset('marble', 'Marble top', { top: ref('marble'), legs: ref('metal-black') }),
+      preset('pale', 'Pale oak', { top: ref('oak-whitewashed'), legs: ref('oak-whitewashed') }),
+    ],
     build: (ctx) => table(ctx, 0.045),
   },
   {
@@ -136,6 +158,11 @@ const entries: CatalogEntry[] = [
     defaultSize: { w: 0.46, d: 0.5, h: 0.9 },
     price: 140,
     materialSlots: { seat: ref('fabric-linen'), frame: ref('oak-planks') },
+    presets: [
+      preset('linen', 'Linen', { seat: ref('fabric-linen'), frame: ref('oak-planks') }),
+      preset('sage', 'Sage', { seat: ref('paint-sage'), frame: ref('oak-planks') }),
+      preset('black', 'Black leather', { seat: ref('leather-black'), frame: ref('metal-black') }),
+    ],
     build: (ctx) => chair(ctx, ctx.size.h * 0.42),
   },
   {
@@ -147,6 +174,11 @@ const entries: CatalogEntry[] = [
     defaultSize: { w: 1.6, d: 2.1, h: 1.05 },
     price: 980,
     materialSlots: { linen: ref('fabric-linen'), frame: ref('walnut-planks') },
+    presets: [
+      preset('linen', 'Linen', { linen: ref('fabric-linen'), frame: ref('walnut-planks') }),
+      preset('pale', 'Pale oak', { linen: ref('fabric-linen'), frame: ref('oak-whitewashed') }),
+      preset('navy', 'Navy', { linen: ref('paint-navy'), frame: ref('metal-black') }),
+    ],
     build: bed,
   },
   {
@@ -188,6 +220,11 @@ const entries: CatalogEntry[] = [
     defaultSize: { w: 1.2, d: 0.6, h: 2.1 },
     price: 740,
     materialSlots: { body: ref('oak-planks'), handle: ref('metal-brass') },
+    presets: [
+      preset('oak', 'Oak', { body: ref('oak-planks'), handle: ref('metal-brass') }),
+      preset('pale', 'Pale oak', { body: ref('oak-whitewashed'), handle: ref('chrome') }),
+      preset('navy', 'Navy', { body: ref('paint-navy'), handle: ref('metal-brass') }),
+    ],
     build: (ctx) => {
       const { w, d, h } = ctx.size
       const g = group()

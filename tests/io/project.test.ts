@@ -16,7 +16,7 @@ describe('project files', () => {
     ])
     const back = deserialize(serialize(project))
     expect(back.name).toBe('Round trip')
-    expect(back.version).toBe(1)
+    expect(back.version).toBe(3)
     expect(back.levels[0]?.walls).toHaveLength(project.levels[0]?.walls.length ?? 0)
     expect(back.budget.currency).toBe('EUR')
     expect(back.environment.dayOfYear).toBe(172)

@@ -1,6 +1,14 @@
 import { createLevel, createWall } from './defaults'
 import type { Level, Wall } from './types'
 
+/**
+ * Height of the room ceiling above this level's floor. buildFloors puts the ceiling's
+ * underside at `elevation + height`, so a floor-to-ceiling fitting is `level.height` tall.
+ */
+export function ceilingHeight(level: Pick<Level, 'height'>): number {
+  return level.height
+}
+
 function byElevation(a: Level, b: Level): number {
   return a.elevation - b.elevation
 }
