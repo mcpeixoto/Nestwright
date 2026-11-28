@@ -166,6 +166,8 @@ export const en = {
   Brightness: 'Brightness',
   'Tint colour': 'Tint colour',
   'Tint brightness': 'Tint brightness',
+  Hue: 'Hue',
+  'Reset colour': 'Reset colour',
   'Material scale': 'Material scale',
   'Search materials': 'Search materials',
   'Search furniture': 'Search furniture',
