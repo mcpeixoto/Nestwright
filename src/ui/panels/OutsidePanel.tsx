@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dressGarden } from '../../model/garden'
 import { polygonArea } from '../../model/geometry'
 import { applySlope, platformUnderHouse, SLOPE_PRESETS, type SlopePreset } from '../../model/slope'
 import { flattenUnderHouse, FENCE_STYLES, PLANT_SPECIES, resampleTerrain, speciesProfile } from '../../model/terrain'
@@ -263,6 +264,14 @@ function OutsideBody() {
         }}
       >
         <T k="Flatten under house" />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          useStore.getState().apply('Dress garden', (draft) => dressGarden(draft, Date.now() >>> 0))
+        }}
+      >
+        <T k="Dress garden" />
       </button>
       <label className="check">
         <input

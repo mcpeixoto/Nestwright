@@ -953,7 +953,7 @@ export function pickOutside(terrain: Terrain, point: Vec2, tolerance: number): s
   return null
 }
 
-function groundLevel(project: Project): Level | null {
+export function groundLevel(project: Project): Level | null {
   let best: Level | null = null
   for (const level of project.levels) {
     if (!best || level.elevation < best.elevation) best = level
@@ -965,7 +965,7 @@ const DOORISH = new Set(['door', 'double-door', 'sliding-door'])
 const BED_OPENINGS = new Set(['door', 'double-door', 'sliding-door', 'garage-door'])
 const BED_SPECIES = ['flowers-mixed', 'lavender', 'bush-flowering'] as const
 
-function planCentroid(level: Level): Vec2 {
+export function planCentroid(level: Level): Vec2 {
   let x = 0
   let y = 0
   let n = 0
@@ -983,7 +983,7 @@ function awayNormal(tangent: Vec2, point: Vec2, centroid: Vec2): Vec2 {
   return dot(out, sub(point, centroid)) < 0 ? { x: -out.x, y: -out.y } : out
 }
 
-function placedOpening(level: Level, wallId: string, offset: number, centroid: Vec2): { point: Vec2; out: Vec2 } | null {
+export function placedOpening(level: Level, wallId: string, offset: number, centroid: Vec2): { point: Vec2; out: Vec2 } | null {
   const wall = level.walls.find((item) => item.id === wallId)
   if (!wall) return null
   const tangent = normalize(sub(wall.b, wall.a))
@@ -992,7 +992,7 @@ function placedOpening(level: Level, wallId: string, offset: number, centroid: V
   return { point, out: awayNormal(tangent, point, centroid) }
 }
 
-function frontDoor(level: Level): { point: Vec2; out: Vec2 } | null {
+export function frontDoor(level: Level): { point: Vec2; out: Vec2 } | null {
   const centroid = planCentroid(level)
   let best: { point: Vec2; out: Vec2; score: number } | null = null
   for (const opening of level.openings) {
@@ -1080,7 +1080,7 @@ function frontWalls(level: Level, centroid: Vec2, front: Vec2): { wall: Wall; ou
   return found
 }
 
-function onPatio(rooms: readonly { polygon: readonly Vec2[] }[], centroid: Vec2, back: Vec2, point: Vec2): boolean {
+export function onPatio(rooms: readonly { polygon: readonly Vec2[] }[], centroid: Vec2, back: Vec2, point: Vec2): boolean {
   const outside = outsideFootprint(rooms, point)
   if (outside === null || outside > 2.2) return false
   return dot(sub(point, centroid), back) >= 0
