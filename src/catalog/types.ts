@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { MaterialRef } from '../model/types'
+import type { MaterialRef, RoomType } from '../model/types'
 
 export interface ParamDef {
   key: string
@@ -47,6 +47,14 @@ export interface CatalogEntry {
   mountHeight?: number
   /** Place with the back face against the nearest wall. */
   againstWall?: boolean
+  /** Items may be dropped on top; `height` is the top face at `defaultSize` (scaled with the item). */
+  surface?: { height: number }
+  /** Room types this entry suits (dress-room and library hints). Absent = anywhere. */
+  roomTags?: RoomType[]
+  /** Named colourways: slot → material. */
+  presets?: { id: string; name: string; slots: Record<string, MaterialRef> }[]
+  /** Library card image: the procedural build (default) or the scanned model when loaded. */
+  thumbnail?: 'procedural' | 'model'
   /** Origin at the bottom centre. +x width, +z depth, +y up, bounds equal to `size`. */
   build(ctx: BuildContext): THREE.Group
 }
