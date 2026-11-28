@@ -1186,6 +1186,13 @@ export const en = {
   'Not enough room here': 'Not enough room here',
   Snap: 'Snap',
   'Dress room': 'Dress room',
+  Run: 'Run',
+  Worktop: 'Worktop',
+  'Drag along a wall to add a run': 'Drag along a wall to add a run',
+  'Base door': 'Base door',
+  'Base drawers': 'Base drawers',
+  'Oven tower': 'Oven tower',
+  'Tall fridge': 'Tall fridge',
 } as const
 
 export type MessageKey = keyof typeof en

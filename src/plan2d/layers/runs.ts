@@ -1,0 +1,92 @@
+import { translate } from '../../i18n'
+import { layoutRun } from '../../model/builtins'
+import { add, scale, sub } from '../../model/geometry'
+import type { RunModuleType } from '../../model/types'
+import { useSettings } from '../../settings'
+import { registerPlanLayer } from '../layers'
+
+const FILL = '#FFFDF8'
+const STROKE = '#7A7065'
+const ACCENT = '#C8643B'
+/** The worktop lip sits this far behind the front edge. */
+const LIP = 0.05
+const FONT = 'ui-sans-serif, system-ui, sans-serif'
+
+const labelOf = (value: string): string => value.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+
+/** Short plan label of a module type; literal keys so the i18n scanner sees them. */
+export function moduleLabel(language: string, type: RunModuleType): string {
+  switch (type) {
+    case 'base-door':
+      return translate(language, 'Base door')
+    case 'base-drawers':
+      return translate(language, 'Base drawers')
+    case 'sink':
+      return translate(language, 'Sink')
+    case 'hob':
+      return translate(language, 'Hob')
+    case 'oven-tower':
+      return translate(language, 'Oven tower')
+    case 'fridge-tall':
+      return translate(language, 'Tall fridge')
+    case 'corner':
+      return translate(language, 'Corner')
+    case 'dishwasher':
+      return translate(language, 'Dishwasher')
+    default:
+      return translate(language, labelOf(type))
+  }
+}
+
+registerPlanLayer({
+  id: 'runs',
+  order: 32,
+  draw(ctx2d, ctx) {
+    const level = ctx.level
+    if (!level?.runs?.length) return
+    const language = useSettings.getState().language
+    for (const run of level.runs) {
+      const wall = level.walls.find((w) => w.id === run.wallId)
+      if (!wall) continue
+      const selected = ctx.selection.includes(run.id)
+      for (const rect of layoutRun(run, wall).rects) {
+        const pts = rect.corners.map((p) => ctx.worldToScreen(p))
+        ctx2d.save()
+        ctx2d.beginPath()
+        pts.forEach((p, i) => (i === 0 ? ctx2d.moveTo(p.x, p.y) : ctx2d.lineTo(p.x, p.y)))
+        ctx2d.closePath()
+        ctx2d.fillStyle = FILL
+        ctx2d.fill()
+        ctx2d.strokeStyle = selected ? ACCENT : STROKE
+        ctx2d.lineWidth = selected ? 2 : 1
+        ctx2d.stroke()
+        // Worktop lip: a line LIP behind the front edge (corners 3 → 2).
+        const [backL, , frontR, frontL] = rect.corners
+        if (backL && frontR && frontL) {
+          const depth = Math.hypot(frontL.x - backL.x, frontL.y - backL.y) || 1
+          const back = scale(sub(backL, frontL), LIP / depth)
+          const a = ctx.worldToScreen(add(frontL, back))
+          const b = ctx.worldToScreen(add(frontR, back))
+          ctx2d.strokeStyle = STROKE
+          ctx2d.lineWidth = 1
+          ctx2d.beginPath()
+          ctx2d.moveTo(a.x, a.y)
+          ctx2d.lineTo(b.x, b.y)
+          ctx2d.stroke()
+        }
+        const p0 = pts[0]
+        const p1 = pts[1]
+        const wide = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.y - p0.y) : 0
+        if (wide >= 24) {
+          const c = ctx.worldToScreen(rect.centre)
+          ctx2d.font = `10px ${FONT}`
+          ctx2d.textAlign = 'center'
+          ctx2d.textBaseline = 'middle'
+          ctx2d.fillStyle = '#3a342c'
+          ctx2d.fillText(moduleLabel(language, rect.module.type), c.x, c.y, wide - 4)
+        }
+        ctx2d.restore()
+      }
+    }
+  },
+})
