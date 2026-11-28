@@ -1,0 +1,8 @@
+export { buildCabinet } from './cabinet'
+export type { CabinetOptions } from './cabinet'
+export { buildShelfUnit } from './shelfUnit'
+export type { ShelfUnitOptions } from './shelfUnit'
+export { buildBed } from './bed'
+export type { BedOptions } from './bed'
+export { buildSofa } from './sofa'
+export type { SofaOptions } from './sofa'
