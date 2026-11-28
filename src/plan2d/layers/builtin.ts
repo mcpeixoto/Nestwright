@@ -16,6 +16,7 @@ import { registerPlanLayer, type PlanDrawContext } from '../layers'
 import './structure'
 import './trace'
 import './furniture'
+import './runs'
 import { installOutsidePlan } from './outside'
 import './together'
 

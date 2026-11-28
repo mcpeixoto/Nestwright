@@ -1200,4 +1200,11 @@ export const pt: { [K in MessageKey]: string } = {
   'Favourite': 'Favorito',
   'Apply to all {name}': 'Aplicar a todos: {name}',
   'Preset': 'Predefinição',
+  Run: 'Bancada',
+  Worktop: 'Tampo',
+  'Drag along a wall to add a run': 'Arraste ao longo de uma parede para criar uma bancada',
+  'Base door': 'Módulo com porta',
+  'Base drawers': 'Módulo de gavetas',
+  'Oven tower': 'Coluna de forno',
+  'Tall fridge': 'Frigorífico alto',
 }
