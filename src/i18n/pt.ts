@@ -1199,4 +1199,8 @@ export const pt: { [K in MessageKey]: string } = {
   'Uphill direction': 'Direcção da subida',
   'Apply slope': 'Aplicar declive',
   'Platform: cut {cut} m³, fill {fill} m³': 'Plataforma: escavação {cut} m³, aterro {fill} m³',
+  'Falloff': 'Suavização',
+  'Smooth falloff': 'Suave',
+  'Sharp': 'Acentuado',
+  '[ ] resize · Shift inverts': '[ ] redimensiona · Shift inverte',
 }
