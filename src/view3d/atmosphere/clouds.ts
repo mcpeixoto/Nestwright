@@ -72,6 +72,8 @@ export interface CloudLookInput {
   /** Scene radiance (pre tone map) of a sunlit top and a shadowed base. */
   lit: readonly [number, number, number]
   shade: readonly [number, number, number]
+  /** Scene radiance of a base under-lit by a low sun; replaces `shade` near the horizon on the sun's side. */
+  under: readonly [number, number, number]
   /** Sky radiance at the horizon: far clouds fade into it. */
   horizon: readonly [number, number, number]
   /** Unit vector toward the key light (the sun by day, the moon at night). */
@@ -100,6 +102,7 @@ export function createClouds(): CloudDome {
   const uDay = uniform(1)
   const uLit = uniform(new THREE.Vector3(1, 1, 1))
   const uShade = uniform(new THREE.Vector3(0.5, 0.55, 0.6))
+  const uUnder = uniform(new THREE.Vector3(0.5, 0.55, 0.6))
   const uHorizon = uniform(new THREE.Vector3(0.7, 0.75, 0.8))
   const uSun = uniform(new THREE.Vector3(0.35, 0.78, 0.25).normalize())
 
@@ -124,7 +127,11 @@ export function createClouds(): CloudDome {
   const towardSun = fbm5(vec3(q.add(sunFlat.mul(0.06)), evolve), detail)
   const facing = clamp(n.sub(towardSun).mul(7).add(0.45), 0, 1)
   const light = clamp(facing.mul(0.75).add(float(1).sub(thick).mul(0.45)), 0, 1)
-  const body = mix(uShade, uLit, light)
+  // Only bases low in the sky on the sun's side take the low sun's warm under-light.
+  const dirFlat = normalize(dir.xz.add(vec2(1e-4, 0)))
+  const lowSunFacing = smoothstep(0.2, -0.05, dir.y).mul(max(dot(dirFlat, sunFlat), 0)).mul(uDay)
+  const base = mix(uShade, uUnder, lowSunFacing)
+  const body = mix(base, uLit, light)
   const mu = max(dot(dir, uSun), 0)
   const silver = pow(mu, 10).mul(float(1).sub(thick)).mul(uDay).mul(1.4)
   const lit = body.add(uLit.mul(silver))
@@ -152,6 +159,7 @@ export function createClouds(): CloudDome {
       uDay.value = look.day
       uLit.value.set(look.lit[0], look.lit[1], look.lit[2])
       uShade.value.set(look.shade[0], look.shade[1], look.shade[2])
+      uUnder.value.set(look.under[0], look.under[1], look.under[2])
       uHorizon.value.set(look.horizon[0], look.horizon[1], look.horizon[2])
       uSun.value.copy(look.sun)
     },

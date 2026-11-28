@@ -61,6 +61,8 @@ function paintSky(sky: GradedSky, unit: THREE.Vector3, showSun: boolean, grade: 
   // Only the lighting dome gets ground bounce; terrain covers the visible dome's lower half.
   const ground = light ? params.groundLight : horizon
   grade.ground.setRGB(ground[0], ground[1], ground[2])
+  const haze = light ? params.hazeLight : params.hazeScene
+  grade.haze.setRGB(haze[0], haze[1], haze[2])
   if (showSun) grade.sunDisc.setRGB(SUN_DISC[0], SUN_DISC[1], SUN_DISC[2])
   else grade.sunDisc.setRGB(0, 0, 0)
 }
@@ -99,8 +101,8 @@ export function createAtmosphereLayer(ctx: SceneLayerContext): SceneLayer {
     ctx.renderer.shadowMap.type = THREE.PCFShadowMap
   }
 
-  const skyGrade: SkyGrade = { zenith: new THREE.Color(), horizon: new THREE.Color(), sunDisc: new THREE.Color(), ground: new THREE.Color() }
-  const envGrade: SkyGrade = { zenith: new THREE.Color(), horizon: new THREE.Color(), sunDisc: new THREE.Color(), ground: new THREE.Color() }
+  const skyGrade: SkyGrade = { zenith: new THREE.Color(), horizon: new THREE.Color(), sunDisc: new THREE.Color(), ground: new THREE.Color(), haze: new THREE.Color() }
+  const envGrade: SkyGrade = { zenith: new THREE.Color(), horizon: new THREE.Color(), sunDisc: new THREE.Color(), ground: new THREE.Color(), haze: new THREE.Color() }
   const skyDome = createGradedSky(skyGrade)
   const sky = skyDome.mesh
   sky.scale.setScalar(480)
@@ -188,6 +190,8 @@ export function createAtmosphereLayer(ctx: SceneLayerContext): SceneLayer {
     writeSkyParams(alt, weather, cloudiness, exposure, skyState, tone)
     paintSky(skyDome, unit, skyState.sunDisc > 0, skyGrade, false, skyState)
     paintSky(envDome, unit, false, envGrade, true, skyState)
+    skyDome.setAltitude(alt)
+    envDome.setAltitude(alt)
     fog.near = skyState.fogNear
     fog.far = skyState.fogFar
     fog.color.setRGB(skyState.horizonScene[0], skyState.horizonScene[1], skyState.horizonScene[2])
@@ -349,6 +353,7 @@ export function createAtmosphereLayer(ctx: SceneLayerContext): SceneLayer {
       density: skyState.cloudDensity,
       lit: skyState.cloudLitScene,
       shade: skyState.cloudShadeScene,
+      under: skyState.cloudUnderScene,
       horizon: skyState.horizonScene,
       sun: keyDir,
       day: 1 - skyState.night,
