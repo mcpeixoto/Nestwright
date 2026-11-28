@@ -7,6 +7,7 @@ const ref = (id: string) => ({ id })
 const entries: CatalogEntry[] = [
   {
     id: 'desk-l',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'L-shaped desk',
     category: 'office',
     tags: ['work', 'table'],
@@ -29,6 +30,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'standing-desk',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'Standing desk',
     category: 'office',
     tags: ['work', 'table'],
@@ -88,6 +90,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'shelving-unit',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'Shelving unit',
     category: 'office',
     tags: ['storage'],

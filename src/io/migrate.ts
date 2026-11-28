@@ -14,6 +14,7 @@ function invalid(key: string, vars: Record<string, string | number> = {}): Error
  * readers treat a missing field as unset, so those files load unchanged.
  * Optional Project.brief is the same: a file without it loads unchanged.
  * Optional ImportedAsset.fit too: absent means `uniform`, how every older import was fitted.
+ * Optional Item.prop: absent means a player-placed item.
  */
 export function migrate(data: unknown): unknown {
   if (!data || typeof data !== 'object') {

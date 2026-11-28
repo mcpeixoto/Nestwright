@@ -191,6 +191,8 @@ export interface Item {
   /** Price in the project's currency; defaults from catalog. */
   price?: number;
   locked?: boolean;
+  /** Placed by "Dress room"; free in the budget until the player edits it. */
+  prop?: boolean;
 }
 
 // ---------------------------------------------------------------- levels

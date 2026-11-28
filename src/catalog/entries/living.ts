@@ -42,6 +42,7 @@ function sofa(ctx: BuildContext, seats: number, chaise: boolean): ReturnType<typ
 const entries: CatalogEntry[] = [
   {
     id: 'sofa-2',
+    roomTags: ['living'],
     name: 'Two-seat sofa',
     category: 'living',
     tags: ['seat', 'lounge'],
@@ -52,6 +53,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'sofa-corner',
+    roomTags: ['living'],
     name: 'Corner sofa',
     category: 'living',
     tags: ['seat', 'lounge'],
@@ -153,6 +155,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'tv-unit',
+    roomTags: ['living'],
     name: 'TV unit',
     category: 'living',
     tags: ['storage'],
@@ -214,6 +217,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'side-table',
+    roomTags: ['living'],
     name: 'Side table',
     category: 'living',
     tags: ['table'],

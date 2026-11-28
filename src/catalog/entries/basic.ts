@@ -81,6 +81,7 @@ function bed(ctx: BuildContext): THREE.Group {
 const entries: CatalogEntry[] = [
   {
     id: 'sofa-3',
+    roomTags: ['living'],
     name: 'Three-seat sofa',
     category: 'living',
     tags: ['seat', 'lounge'],
@@ -101,6 +102,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'coffee-table',
+    roomTags: ['living'],
     name: 'Coffee table',
     category: 'living',
     tags: ['table'],
@@ -116,6 +118,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'dining-table',
+    roomTags: ['dining', 'kitchen'],
     name: 'Dining table',
     category: 'dining',
     tags: ['table'],
@@ -137,6 +140,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'bed-double',
+    roomTags: ['bedroom'],
     name: 'Double bed',
     category: 'bedroom',
     tags: ['sleep'],
@@ -147,6 +151,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'bed-single',
+    roomTags: ['bedroom'],
     name: 'Single bed',
     category: 'bedroom',
     tags: ['sleep'],
@@ -157,6 +162,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'nightstand',
+    roomTags: ['bedroom'],
     name: 'Nightstand',
     category: 'bedroom',
     tags: ['storage'],
@@ -193,6 +199,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'desk',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'Desk',
     category: 'office',
     tags: ['work', 'table'],
@@ -236,6 +243,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'bookshelf',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'Bookshelf',
     category: 'living',
     tags: ['storage', 'books'],
