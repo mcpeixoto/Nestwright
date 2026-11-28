@@ -1,4 +1,8 @@
 import { polygonArea } from '../../model/geometry'
+import { setbackRing } from '../../model/plotEdit'
+import { formatLength } from '../../model/units'
+import { fill } from '../../i18n'
+import { useSettings } from '../../settings'
 import { contourLines, decodeSplat, dominantLayer, LAYER_RGB, splatLength } from '../../model/terrain'
 import type { Terrain, Vec2 } from '../../model/types'
 import { GROUND_LAYERS } from '../../model/types'
@@ -124,6 +128,35 @@ registerPlanLayer({
         ctx2d.fillRect(s.x - 3, s.y - 3, 6, 6)
       }
       ctx2d.restore()
+    }
+    if (boundary.length >= 3 && (ctx.toolId === 'plot-boundary' || ctx.selection.length === 0)) {
+      const setback = useSettings.getState().plotSetback
+      const ring = setback > 0 ? setbackRing(boundary, setback) : []
+      if (ring.length >= 3) {
+        ctx2d.save()
+        ctx2d.globalAlpha = 0.8
+        ctx2d.strokeStyle = '#6F8F72'
+        ctx2d.fillStyle = '#6F8F72'
+        ctx2d.setLineDash([8, 6])
+        ctx2d.lineWidth = 1
+        ctx2d.beginPath()
+        const start = screen(ctx, ring[0]!)
+        ctx2d.moveTo(start.x, start.y)
+        for (const point of ring.slice(1)) {
+          const s = screen(ctx, point)
+          ctx2d.lineTo(s.x, s.y)
+        }
+        ctx2d.closePath()
+        ctx2d.stroke()
+        const language = useSettings.getState().language
+        ctx2d.font = '11px ui-sans-serif, system-ui, sans-serif'
+        ctx2d.fillText(
+          fill(language, 'Setback {m}', { m: formatLength(setback, ctx.project.units) }),
+          start.x + 6,
+          start.y - 6,
+        )
+        ctx2d.restore()
+      }
     }
   },
 })

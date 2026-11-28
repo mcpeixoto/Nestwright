@@ -1182,6 +1182,11 @@ export const en = {
   'Add level': 'Add level',
   'Not enough room here': 'Not enough room here',
   Snap: 'Snap',
+  Setback: 'Setback',
+  'Setback {m}': 'Setback {m}',
+  'Corners {n}': 'Corners {n}',
+  'A plot needs at least 3 corners': 'A plot needs at least 3 corners',
+  'Double-click an edge to add a corner, a corner to remove it': 'Double-click an edge to add a corner, a corner to remove it',
   'Dress room': 'Dress room',
 } as const
 

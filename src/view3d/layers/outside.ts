@@ -137,7 +137,7 @@ function dispatch(tool: string, phase: 'down' | 'move' | 'up', point: Vec2, shif
   else if (tool === 'water') waterPointer(phase, point)
   else if (tool === 'fence') fencePointer(phase, point)
   else if (tool === 'path') pathPointer(phase, point)
-  else if (tool === 'plot-boundary') boundaryPointer(phase, point)
+  else if (tool === 'plot-boundary') boundaryPointer(phase, point, {})
   else if (tool === 'ivy') ivyPointer(phase, point, shift, wallId)
 }
 

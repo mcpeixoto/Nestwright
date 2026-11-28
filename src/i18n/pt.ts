@@ -1185,5 +1185,10 @@ export const pt: { [K in MessageKey]: string } = {
   'Add level': 'Adicionar piso',
   'Not enough room here': 'Não há espaço aqui',
   Snap: 'Ajuste',
+  Setback: 'Afastamento',
+  'Setback {m}': 'Afastamento {m}',
+  'Corners {n}': 'Cantos {n}',
+  'A plot needs at least 3 corners': 'Um lote precisa de pelo menos 3 cantos',
+  'Double-click an edge to add a corner, a corner to remove it': 'Duplo clique numa aresta adiciona um canto; num canto, remove-o',
   'Dress room': 'Decorar divisão',
 }
