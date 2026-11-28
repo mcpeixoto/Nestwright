@@ -112,6 +112,7 @@ const entries: CatalogEntry[] = [
     category: 'bathroom',
     tags: ['storage'],
     defaultSize: { w: 0.6, d: 0.2, h: 0.7 },
+    surface: { height: 0.7 },
     price: 180,
     mount: 'wall',
     mountHeight: 1.35,

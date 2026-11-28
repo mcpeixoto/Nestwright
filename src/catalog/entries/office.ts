@@ -11,6 +11,7 @@ const entries: CatalogEntry[] = [
     category: 'office',
     tags: ['work', 'table'],
     defaultSize: { w: 1.6, d: 1.4, h: 0.75 },
+    surface: { height: 0.75 },
     price: 620,
     materialSlots: { top: ref('oak-planks'), legs: ref('metal-black') },
     build: (ctx) => {
@@ -32,6 +33,7 @@ const entries: CatalogEntry[] = [
     category: 'office',
     tags: ['work', 'table'],
     defaultSize: { w: 1.4, d: 0.7, h: 1.15 },
+    surface: { height: 1.15 },
     price: 740,
     materialSlots: { top: ref('oak-planks'), legs: ref('metal-black') },
     build: (ctx) => {
@@ -52,6 +54,7 @@ const entries: CatalogEntry[] = [
     category: 'office',
     tags: ['storage'],
     defaultSize: { w: 0.42, d: 0.5, h: 0.7 },
+    surface: { height: 0.7 },
     price: 180,
     materialSlots: { body: ref('metal-black'), metal: ref('metal-brass') },
     build: (ctx) => {
@@ -89,6 +92,7 @@ const entries: CatalogEntry[] = [
     category: 'office',
     tags: ['storage'],
     defaultSize: { w: 0.9, d: 0.35, h: 1.8 },
+    surface: { height: 1.8 },
     price: 240,
     materialSlots: { frame: ref('oak-planks'), books: ref('paint-navy') },
     build: (ctx) => {

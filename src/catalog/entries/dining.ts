@@ -11,6 +11,7 @@ const entries: CatalogEntry[] = [
     category: 'dining',
     tags: ['table'],
     defaultSize: { w: 1.2, d: 1.2, h: 0.75 },
+    surface: { height: 0.75 },
     price: 540,
     materialSlots: { top: ref('oak-planks'), legs: ref('walnut-planks') },
     build: (ctx) => {
@@ -31,6 +32,7 @@ const entries: CatalogEntry[] = [
     category: 'dining',
     tags: ['table'],
     defaultSize: { w: 1.8, d: 0.9, h: 0.75 },
+    surface: { height: 0.75 },
     price: 890,
     materialSlots: { top: ref('oak-planks'), legs: ref('walnut-planks') },
     params: [{ key: 'leaves', label: 'Leaves', kind: 'number', min: 0, max: 2, step: 1, default: 1 }],
@@ -95,6 +97,7 @@ const entries: CatalogEntry[] = [
     category: 'dining',
     tags: ['storage'],
     defaultSize: { w: 1.6, d: 0.48, h: 0.85 },
+    surface: { height: 0.85 },
     price: 760,
     materialSlots: { body: ref('walnut-planks'), top: ref('marble'), metal: ref('metal-brass') },
     build: (ctx) => {

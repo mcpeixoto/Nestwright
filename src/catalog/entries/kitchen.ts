@@ -321,6 +321,7 @@ const entries: CatalogEntry[] = [
     category: 'kitchen',
     tags: ['kitchen', 'cabinet'],
     defaultSize: { w: 1.8, d: 0.9, h: 0.9 },
+    surface: { height: 0.9 },
     price: 1680,
     materialSlots: {
       body: ref('walnut-planks'),
