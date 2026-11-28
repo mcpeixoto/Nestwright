@@ -346,6 +346,7 @@ export const pt: { [K in MessageKey]: string } = {
   Flat: 'Plano',
   Shed: 'Uma água',
   Gable: 'Duas águas',
+  'Cross Gable': 'Duas águas cruzadas',
   Hip: 'Quatro águas',
   Mansard: 'Mansarda',
   Dome: 'Cúpula',
