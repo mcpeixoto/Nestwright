@@ -177,7 +177,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'fridge-tall',
     name: 'Tall fridge',
-    category: 'kitchen',
+    category: 'appliances',
     tags: ['appliance'],
     defaultSize: { w: 0.6, d: 0.65, h: 1.85 },
     price: 780,
@@ -193,7 +193,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'fridge-american',
     name: 'American fridge',
-    category: 'kitchen',
+    category: 'appliances',
     tags: ['appliance'],
     defaultSize: { w: 0.92, d: 0.72, h: 1.8 },
     price: 1240,
@@ -231,7 +231,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'range-hood',
     name: 'Range hood',
-    category: 'kitchen',
+    category: 'appliances',
     tags: ['appliance'],
     defaultSize: { w: 0.9, d: 0.5, h: 0.4 },
     price: 340,
@@ -249,7 +249,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'microwave',
     name: 'Microwave',
-    category: 'kitchen',
+    category: 'appliances',
     tags: ['appliance'],
     defaultSize: { w: 0.5, d: 0.38, h: 0.3 },
     price: 140,
@@ -265,7 +265,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'coffee-machine',
     name: 'Coffee machine',
-    category: 'kitchen',
+    category: 'appliances',
     tags: ['appliance'],
     defaultSize: { w: 0.28, d: 0.4, h: 0.36 },
     price: 220,

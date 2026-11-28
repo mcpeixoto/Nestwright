@@ -37,6 +37,11 @@ const CATEGORY_KEYS: Record<string, MessageKey> = {
   decor: 'category.decor',
   plants: 'category.plants',
   structure: 'category.structure',
+  appliances: 'category.appliances',
+  kids: 'category.kids',
+  laundry: 'category.laundry',
+  hall: 'category.hall',
+  storage: 'category.storage',
 }
 
 const MATERIAL_CATEGORY_KEYS: Record<string, MessageKey> = {

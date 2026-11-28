@@ -128,7 +128,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'washing-machine',
     name: 'Washing machine',
-    category: 'bathroom',
+    category: 'laundry',
     tags: ['appliance'],
     defaultSize: { w: 0.6, d: 0.6, h: 0.85 },
     price: 480,
@@ -145,7 +145,7 @@ const entries: CatalogEntry[] = [
   {
     id: 'dryer',
     name: 'Dryer',
-    category: 'bathroom',
+    category: 'laundry',
     tags: ['appliance'],
     defaultSize: { w: 0.6, d: 0.62, h: 0.85 },
     price: 520,
