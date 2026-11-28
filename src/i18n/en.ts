@@ -953,6 +953,8 @@ export const en = {
   'Origin Y': 'Origin Y',
   'Copy selected items': 'Copy selected items',
   'Paste items': 'Paste items',
+  'Copy style': 'Copy style',
+  'Paste style': 'Paste style',
   'Select all items': 'Select all items',
   '{count} items copied': '{count} items copied',
   '{count} items pasted': '{count} items pasted',
