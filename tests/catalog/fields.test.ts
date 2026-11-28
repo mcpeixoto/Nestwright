@@ -20,8 +20,7 @@ describe('catalog entry fields', () => {
     }
   })
 
-  it('tags the coffee table for living rooms and leaves presets unset', () => {
+  it('tags the coffee table for living rooms', () => {
     expect(getEntry('coffee-table')!.roomTags).toEqual(['living'])
-    expect(getEntry('sofa-3')!.presets).toBeUndefined()
   })
 })

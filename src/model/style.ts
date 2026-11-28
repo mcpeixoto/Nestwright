@@ -53,3 +53,19 @@ export function pasteStyle(level: Level, ids: readonly string[], style: Style): 
   }
   return count
 }
+
+/** "Apply to all": copy the source item's materials to every other unlocked item of its kind. Returns how many changed. */
+export function applyMaterialsToAll(level: Level, sourceId: string): number {
+  const source = level.items.find((item) => item.id === sourceId)
+  if (!source) return 0
+  let count = 0
+  for (const item of level.items) {
+    if (item === source || item.catalogId !== source.catalogId || item.locked) continue
+    const materials: Record<string, MaterialRef> = {}
+    for (const [slot, ref] of Object.entries(source.materials)) materials[slot] = copyRef(ref)
+    item.materials = materials
+    touchItem(item)
+    count++
+  }
+  return count
+}
