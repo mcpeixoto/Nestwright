@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildCabinet, type CabinetOptions } from '../catalog/families'
-import { group, roundedBox } from '../catalog/parts'
+import { cylinder, group, roundedBox } from '../catalog/parts'
 import type { BuildContext } from '../catalog/types'
 import { getMaterial } from '../materials/materialCache'
 import { layoutRun, runHeight, runLength, RUN_DEPTH, RUN_HEIGHT } from '../model/builtins'
@@ -12,6 +12,8 @@ import { metricUVs } from './uv'
 import { buildWardrobe } from './wardrobe'
 
 const WORKTOP_T = 0.04
+/** Vanity worktop: thinner stone, its top at RUN_HEIGHT.vanity. */
+const VANITY_TOP_T = 0.03
 /** Worktop reach past the fronts, and past each open end of a span. */
 const OVERHANG = 0.02
 const END_OVERHANG = 0.01
@@ -28,6 +30,8 @@ interface RunMaterials {
   plinth: THREE.MeshStandardMaterial
   steel: THREE.MeshStandardMaterial
   black: THREE.MeshStandardMaterial
+  chrome: THREE.MeshStandardMaterial
+  ceramic: THREE.MeshStandardMaterial
 }
 
 function cabinetOptions(module: RunModule, run: BuiltinRun): CabinetOptions {
@@ -42,6 +46,8 @@ function cabinetOptions(module: RunModule, run: BuiltinRun): CabinetOptions {
       return { ...base, doors: 1, drawers: 0 }
     case 'oven-tower':
       return { ...base, doors: 1, drawers: 1 }
+    case 'vanity-drawers':
+      return { ...base, doors: 0, drawers: 2 }
     default:
       return { ...base, doors: pair, drawers: 0 }
   }
@@ -80,6 +86,16 @@ function buildModule(module: RunModule, run: BuiltinRun, mats: RunMaterials, dep
   }
   const tall = TALL.has(module.type)
   carcass(g, mats, opts, w, depth, tall ? TALL_H : baseH, plinth)
+  if (module.type === 'basin-60' || module.type === 'basin-90') {
+    // Basin recessed into the worktop, its rim flush with the top; a tap behind it.
+    const top = baseH + VANITY_TOP_T
+    const basin = cylinder(g, mats.ceramic, 'basin', 0.5, 1, 0, top - 0.06 + 0.001, 0.02, 'y', 24)
+    basin.scale.set(0.45, 0.12, 0.35)
+    const back = -depth / 2 + 0.06
+    cylinder(g, mats.chrome, 'tap', 0.015, 0.16, 0, top + 0.08, back, 'y', 12)
+    cylinder(g, mats.chrome, 'tap', 0.01, 0.1, 0, top + 0.15, back + 0.05, 'z', 10)
+    return g
+  }
   const top = baseH + WORKTOP_T
   if (module.type === 'sink') {
     // Inset steel basin, flush with the worktop.
@@ -140,15 +156,19 @@ export function buildRun(run: BuiltinRun, wall: Wall, level: Level): THREE.Group
   const depth = RUN_DEPTH[run.kind]
   const height = RUN_HEIGHT[run.kind]
   const kitchen = run.kind === 'kitchen'
-  const baseH = kitchen ? height - WORKTOP_T : height
+  const vanity = run.kind === 'vanity'
+  const topT = vanity ? VANITY_TOP_T : WORKTOP_T
+  const baseH = kitchen || vanity ? height - topT : height
   const mats: RunMaterials = {
     body: getMaterial({ id: 'plaster-white' }),
     front: getMaterial(run.front),
     handle: getMaterial({ id: 'steel-brushed' }),
-    worktop: getMaterial(run.worktop ?? { id: 'stone-slate' }),
+    worktop: getMaterial(run.worktop ?? { id: vanity ? 'marble' : 'stone-slate' }),
     plinth: getMaterial({ id: 'plaster-white', tint: '#2B2620' }),
     steel: getMaterial({ id: 'steel-brushed' }),
     black: getMaterial({ id: 'steel-black' }),
+    chrome: getMaterial({ id: 'chrome' }),
+    ceramic: getMaterial({ id: 'plaster-white' }),
   }
 
   // Run space: x along the run, z out from the wall face. Plan distances ("along", from
@@ -214,13 +234,13 @@ export function buildRun(run: BuiltinRun, wall: Wall, level: Level): THREE.Group
     if (run.plinth > 0) {
       roundedBox(local, mats.plinth, 'plinth', len, run.plinth, depth - PLINTH_RECESS, x0 + len / 2, run.plinth / 2, (depth - PLINTH_RECESS) / 2, 0.002)
     }
-    if (!kitchen) continue
+    if (!kitchen && !vanity) continue
     // Open ends of the run overhang a little; ends that meet a tall unit stop flush.
     const atStart = from <= S + 1e-6 ? END_OVERHANG : 0
     const atEnd = to >= E - 1e-6 ? END_OVERHANG : 0
     const a = x0 - (left ? atStart : atEnd)
     const b = x1 + (left ? atEnd : atStart)
-    roundedBox(local, mats.worktop, 'worktop', b - a, WORKTOP_T, depth + OVERHANG, (a + b) / 2, baseH + WORKTOP_T / 2, (depth + OVERHANG) / 2, 0.004)
+    roundedBox(local, mats.worktop, 'worktop', b - a, topT, depth + OVERHANG, (a + b) / 2, baseH + topT / 2, (depth + OVERHANG) / 2, 0.004)
   }
 
   return place(local)

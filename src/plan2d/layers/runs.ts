@@ -41,6 +41,12 @@ export function moduleLabel(language: string, type: RunModuleType): string {
       return translate(language, 'Open shelves')
     case 'drawers':
       return translate(language, 'Drawers')
+    case 'basin-60':
+      return translate(language, 'Basin 60')
+    case 'basin-90':
+      return translate(language, 'Basin 90')
+    case 'vanity-drawers':
+      return translate(language, 'Vanity drawers')
     default:
       return translate(language, labelOf(type))
   }
@@ -88,6 +94,16 @@ registerPlanLayer({
         }
         const p0 = pts[0]
         const p1 = pts[1]
+        if ((rect.module.type === 'basin-60' || rect.module.type === 'basin-90') && p0 && p1) {
+          // Basin bowl, 0.45 × 0.35 m, as in 3D.
+          const perMetre = Math.hypot(p1.x - p0.x, p1.y - p0.y) / (rect.width || 1)
+          const c = ctx.worldToScreen(rect.centre)
+          ctx2d.strokeStyle = STROKE
+          ctx2d.lineWidth = 1
+          ctx2d.beginPath()
+          ctx2d.ellipse(c.x, c.y, 0.225 * perMetre, 0.175 * perMetre, Math.atan2(p1.y - p0.y, p1.x - p0.x), 0, Math.PI * 2)
+          ctx2d.stroke()
+        }
         const wide = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.y - p0.y) : 0
         if (wide >= 24) {
           const c = ctx.worldToScreen(rect.centre)
