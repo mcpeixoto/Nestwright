@@ -1,3 +1,4 @@
+import { runAt } from '../model/builtins'
 import { dist } from '../model/geometry'
 import { roomAt } from '../model/rooms'
 import type { Level, Vec2 } from '../model/types'
@@ -12,6 +13,8 @@ export function entityAt(level: Level, point: Vec2, zoom: number): string | null
     if (!item) continue
     if (pointInItem(point, item.position, item.size.w + itemTol, item.size.d + itemTol, item.rotation)) return item.id
   }
+  const run = runAt(level, point)
+  if (run) return run.id
   for (const opening of level.openings) {
     const wall = level.walls.find((w) => w.id === opening.wallId)
     if (!wall) continue

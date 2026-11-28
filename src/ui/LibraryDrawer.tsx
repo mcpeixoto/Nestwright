@@ -14,6 +14,7 @@ import { CATEGORY_ICONS } from './library/icons'
 import { noteRecent, setCardSize, toggleFavourite, useLibraryPrefs } from './library/prefs'
 import { searchEntries } from './library/search'
 import { PhotoFurnitureDialog } from './PhotoFurnitureDialog'
+import { CardPresetChips } from './PresetChips'
 import { Tooltip } from './Tooltip'
 import { DropMenu } from './topbar/DropMenu'
 
@@ -131,6 +132,15 @@ export function LibraryDrawer() {
                 <span>{name}</span>
                 {needle && <span className="cat-badge">{tabLabel(entry.category)}</span>}
               </button>
+              {entry.presets && (
+                <CardPresetChips
+                  entry={entry}
+                  onPick={(presetId) => {
+                    noteRecent(entry.id)
+                    beginPlace(entry.id, presetId)
+                  }}
+                />
+              )}
               <button
                 type="button"
                 className={favourite ? 'fav on' : 'fav'}

@@ -317,6 +317,7 @@ function bulgeBetween(a: Vec2, b: Vec2, circle: ArcCircle): number {
 /**
  * Split `wallId` at a point on its centre-line. Openings whose centre lies past the cut move to
  * the new wall, every opening is clamped to fit its half, and one that cannot fit is removed.
+ * Built-in runs follow the same rule, clamped to their half.
  */
 export function splitWall(level: Level, wallId: string, point: Vec2): { a: Wall; b: Wall } | null {
   const idx = level.walls.findIndex((w) => w.id === wallId)
@@ -367,6 +368,24 @@ export function splitWall(level: Level, wallId: string, point: Vec2): { a: Wall;
   for (let i = level.openings.length - 1; i >= 0; i--) {
     const opening = level.openings[i]
     if (opening && dropped.has(opening.id)) level.openings.splice(i, 1)
+  }
+  if (level.runs) {
+    // A run goes to the half under its centre and is clamped to that half, like an opening.
+    const keptLength = wallLength(kept)
+    const spawnedLength = wallLength(spawned)
+    level.runs = level.runs.filter((run) => {
+      if (run.wallId !== wall.id) return true
+      const centre = (run.start + Math.min(run.end, loc.length)) / 2
+      if (centre > loc.distance + JOIN_EPS) {
+        run.wallId = spawned.id
+        run.start = Math.max(0, run.start - loc.distance)
+        run.end = Math.min(spawnedLength, run.end - loc.distance)
+      } else {
+        run.start = Math.max(0, run.start)
+        run.end = Math.min(keptLength, run.end)
+      }
+      return run.end - run.start > JOIN_EPS
+    })
   }
   level.walls.splice(idx, 1, kept, spawned)
   return { a: kept, b: spawned }

@@ -5,6 +5,7 @@ import { stairHoleOutline } from '../model/stairs'
 import { clampOrbitTarget, easeTarget } from '../model/orbitClamp'
 import { contactShadowFor, releaseContactShadow, CONTACT } from '../builders/contactShadow'
 import { buildItem } from '../builders/items'
+import { buildRun } from '../builders/runs'
 import { isFlatItem, itemFootprint } from '../model/clearance'
 import { pointInPolygon } from '../model/geometry'
 import { isSharedGeometry, modelFor, modelsLoading, releaseModelGeometry, subscribeModels } from '../catalog/models'
@@ -78,6 +79,9 @@ interface Bucket {
   /** Per wall: its group plus its opening groups, so one wall edit rebuilds only what it touched. */
   wallObjects: Map<string, THREE.Object3D[]>
   floorObject: THREE.Object3D | null
+  /** Built-in cabinet runs, rebuilt per run when the run, its wall or the level elevation changes. */
+  runs: THREE.Group
+  runMap: Map<string, { source: NonNullable<Level['runs']>[number]; wall: Level['walls'][number]; elevation: number; object: THREE.Object3D }>
 }
 
 /** Longest a batch of model loads waits for the rest before swapping in what has arrived. */
@@ -592,11 +596,36 @@ export class SceneController {
         bucket.height = level.height
         bucket.slab = level.slabThickness
       }
+      this.syncRuns(bucket, level)
       this.syncItems(bucket, level)
     }
     if (rebuiltAny) {
       this.lastRebuildMs = rebuildMs
       this.lastWallsRebuilt = wallsTotal
+    }
+  }
+
+  private syncRuns(bucket: Bucket, level: Level): void {
+    const seen = new Set<string>()
+    for (const run of level.runs ?? []) {
+      const wall = level.walls.find((w) => w.id === run.wallId)
+      if (!wall) continue
+      seen.add(run.id)
+      const prev = bucket.runMap.get(run.id)
+      if (prev && prev.source === run && prev.wall === wall && prev.elevation === level.elevation) continue
+      if (prev) {
+        bucket.runs.remove(prev.object)
+        disposeTree(prev.object)
+      }
+      const object = buildRun(run, wall, level)
+      bucket.runs.add(object)
+      bucket.runMap.set(run.id, { source: run, wall, elevation: level.elevation, object })
+    }
+    for (const [id, prev] of bucket.runMap) {
+      if (seen.has(id)) continue
+      bucket.runs.remove(prev.object)
+      disposeTree(prev.object)
+      bucket.runMap.delete(id)
     }
   }
 
@@ -1026,7 +1055,10 @@ function emptyBucket(): Bucket {
   const items = new THREE.Group()
   const shadows = new THREE.Group()
   shadows.name = 'contact-shadows'
+  const runs = new THREE.Group()
+  runs.name = 'runs'
   group.add(structural)
+  group.add(runs)
   group.add(shadows)
   group.add(items)
   return {
@@ -1048,6 +1080,8 @@ function emptyBucket(): Bucket {
     slab: Number.NaN,
     wallObjects: new Map(),
     floorObject: null,
+    runs,
+    runMap: new Map(),
     shadows,
     itemMap: new Map(),
     instancer: new ModelInstancer(items),

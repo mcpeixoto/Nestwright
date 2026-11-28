@@ -1,8 +1,12 @@
 import { getEntry } from '../../../catalog/registry'
 import { roomNetArea } from '../../../model/areas'
+import { suggestBathroom } from '../../../model/bathroomLayout'
+import { RUN_DEPTH } from '../../../model/builtins'
 import { applyDress } from '../../../model/dress'
+import { addItem } from '../../../model/ops'
+import { dropElevation } from '../../../model/placementCheck'
 import { formatArea } from '../../../model/units'
-import type { MaterialRef, RoomType } from '../../../model/types'
+import type { MaterialRef, Room, RoomType } from '../../../model/types'
 import { roomsFor, selectActiveLevel, useStore } from '../../../store'
 import { MaterialPicker } from '../../MaterialPicker'
 import { selectionFacts } from '../facts'
@@ -30,6 +34,49 @@ const ROOM_TYPES: RoomType[] = [
   'kids',
   'other',
 ]
+
+/** One undo step: toilet, shower and vanity run from suggestBathroom, then select them. */
+function arrangeBathroom(room: Room, tr: ReturnType<typeof useTranslate>) {
+  const state = useStore.getState()
+  const level = selectActiveLevel(state)
+  const toilet = getEntry('wc-wall-hung')
+  const shower = getEntry('walk-in-shower')
+  if (!level || !toilet || !shower) return
+  const plan = suggestBathroom(
+    level,
+    room,
+    { toilet: toilet.defaultSize, shower: shower.defaultSize, vanityDepth: RUN_DEPTH.vanity },
+    { toilet: toilet.id, shower: shower.id },
+  )
+  const ids = [...plan.items.map((item) => item.id), ...(plan.run ? [plan.run.id] : [])]
+  if (ids.length > 0) {
+    patchLevel('Arrange bathroom', (draft) => {
+      for (const item of plan.items) {
+        const entry = getEntry(item.catalogId)
+        if (!entry) continue
+        addItem(draft, {
+          ...item,
+          position: { ...item.position },
+          size: { ...item.size },
+          elevation: dropElevation(draft, item.position, entry, draft.height),
+          materials: Object.fromEntries(Object.entries(entry.materialSlots).map(([key, value]) => [key, { ...value }])),
+          price: entry.price,
+        })
+      }
+      if (plan.run) {
+        draft.runs ??= []
+        draft.runs.push(plan.run)
+      }
+    })
+    state.select(ids)
+  }
+  if (plan.notes.length > 0) {
+    const names = plan.notes.map((note) =>
+      note === 'toilet' ? tr('catalog.wc-wall-hung') : note === 'shower' ? tr('catalog.walk-in-shower') : tr('Vanity'),
+    )
+    state.setMessage(tr('No room for {what}', { what: names.join(', ') }))
+  }
+}
 
 function RoomSection() {
   const tr = useTranslate()
@@ -95,6 +142,11 @@ function RoomSection() {
       <button type="button" onClick={() => patchLevel('Dress room', (draft) => applyDress(draft, room, getEntry))}>
         <T k="Dress room" />
       </button>
+      {(room.type === 'bathroom' || room.type === 'wc') && (
+        <button type="button" onClick={() => arrangeBathroom(room, tr)}>
+          {tr('Arrange bathroom')}
+        </button>
+      )}
       <p className="readout">
         {tr('Net area {area}', { area: formatArea(roomNetArea(level, room), units) })}
         <br />

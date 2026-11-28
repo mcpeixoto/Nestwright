@@ -8,8 +8,10 @@ import { formatMoney } from '../../../model/money'
 import { useSettings } from '../../../settings'
 import { selectActiveLevel, useStore } from '../../../store'
 import { MaterialPicker } from '../../MaterialPicker'
+import { copyStyleFromSelection, hasStyle, pasteStyleToSelection, subscribeStyle } from '../../styleClipboard'
 import { selectionFacts } from '../facts'
 import { AngleField, labelOf, LengthField, patchLevel } from '../fields'
+import { ApplyToAllButton, ItemPresets } from '../ItemPresets'
 import { registerInspectorSection } from '../registry'
 
 function ItemSection() {
@@ -25,6 +27,7 @@ function ItemSection() {
     () => catalogId !== '' && hasModel(catalogId),
     () => false,
   )
+  const styleReady = useSyncExternalStore(subscribeStyle, hasStyle, hasStyle)
   if (!item) return null
   const entry = getEntry(item.catalogId)
   const catalogPrice = entry?.price ?? 0
@@ -99,6 +102,7 @@ function ItemSection() {
           })
         }
       />
+      <ItemPresets item={item} entry={entry} />
       {slots.map((slot) => {
         const picker = (
           <MaterialPicker
@@ -131,6 +135,15 @@ function ItemSection() {
           </label>
         )
       })}
+      <div className="multi-actions">
+        {level && <ApplyToAllButton item={item} entry={entry} level={level} />}
+        <button type="button" onClick={() => copyStyleFromSelection()}>
+          {tr('Copy style')}
+        </button>
+        <button type="button" disabled={!styleReady} onClick={() => pasteStyleToSelection()}>
+          {tr('Paste style')}
+        </button>
+      </div>
       <p className="readout">
         {tr('Catalog price')}: {money(catalogPrice)}
       </p>
