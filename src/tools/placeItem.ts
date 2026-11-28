@@ -12,6 +12,7 @@ import { icon } from './icons'
 import { registerTool } from './registry'
 
 let catalogId: string | null = null
+let presetId: string | undefined
 interface Ghost {
   position: Vec2
   rotation: number
@@ -27,8 +28,9 @@ export function placeGhost(): { catalogId: string; position: Vec2; rotation: num
   return { catalogId, position: ghost.position, rotation: ghost.rotation, bad: ghost.bad }
 }
 
-export function beginPlace(id: string): void {
+export function beginPlace(id: string, preset?: string): void {
   catalogId = id
+  presetId = preset
   ghost = null
   useStore.getState().setTool('place-item')
 }
@@ -79,6 +81,7 @@ registerTool({
   },
   deactivate() {
     catalogId = null
+    presetId = undefined
     ghost = null
   },
   onPointerMove(ctx) {
@@ -100,6 +103,7 @@ registerTool({
     const id = catalogId
     const levelId = level.id
     const elevation = pose.elevation
+    const slots = entry.presets?.find((p) => p.id === presetId)?.slots ?? entry.materialSlots
     // Every placement is its own undo step, however quickly the next one follows.
     useStore.getState().apply(
       'Place item',
@@ -113,7 +117,7 @@ registerTool({
           elevation,
           rotation: pose.rotation,
           size: { ...entry.defaultSize },
-          materials: Object.fromEntries(Object.entries(entry.materialSlots).map(([key, value]) => [key, { ...value }])),
+          materials: Object.fromEntries(Object.entries(slots).map(([key, value]) => [key, { ...value }])),
           params: {},
           price: entry.price,
           lightOn: entry.light ? true : undefined,

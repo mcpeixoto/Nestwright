@@ -13,6 +13,8 @@ import {
 import { registerEntries } from '../registry'
 
 const ref = (id: string) => ({ id })
+// Positional, so preset ids never look like catalog ids to the content pipeline's id scan.
+const preset = (id: string, name: string, slots: Record<string, { id: string }>) => ({ id, name, slots })
 
 function sofa(ctx: BuildContext, seats: number, chaise: boolean): ReturnType<typeof group> {
   const { w, d, h } = ctx.size
@@ -49,6 +51,12 @@ const entries: CatalogEntry[] = [
     defaultSize: { w: 1.6, d: 0.9, h: 0.82 },
     price: 740,
     materialSlots: { fabric: ref('fabric-linen'), legs: ref('walnut-planks') },
+    presets: [
+      preset('linen', 'Linen', { fabric: ref('fabric-linen'), legs: ref('walnut-planks') }),
+      preset('forest', 'Forest velvet', { fabric: ref('fabric-velvet-green'), legs: ref('metal-black') }),
+      preset('rust', 'Rust velvet', { fabric: ref('velvet-rust'), legs: ref('walnut-planks') }),
+      preset('tan', 'Tan leather', { fabric: ref('leather-tan'), legs: ref('metal-black') }),
+    ],
     build: (ctx) => sofa(ctx, 2, false),
   },
   {

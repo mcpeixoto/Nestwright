@@ -1191,4 +1191,13 @@ export const pt: { [K in MessageKey]: string } = {
   'Not enough room here': 'Não há espaço aqui',
   Snap: 'Ajuste',
   'Dress room': 'Decorar divisão',
+  'Forest velvet': 'Veludo verde-escuro',
+  'Bouclé wool': 'Lã bouclé',
+  'Pale oak': 'Carvalho claro',
+  'Navy': 'Azul-marinho',
+  'Marble top': 'Tampo em mármore',
+  'Sage': 'Salva',
+  'Favourite': 'Favorito',
+  'Apply to all {name}': 'Aplicar a todos: {name}',
+  'Preset': 'Predefinição',
 }

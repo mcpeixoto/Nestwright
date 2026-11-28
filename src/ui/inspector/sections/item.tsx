@@ -11,6 +11,7 @@ import { MaterialPicker } from '../../MaterialPicker'
 import { copyStyleFromSelection, hasStyle, pasteStyleToSelection, subscribeStyle } from '../../styleClipboard'
 import { selectionFacts } from '../facts'
 import { AngleField, labelOf, LengthField, patchLevel } from '../fields'
+import { ApplyToAllButton, ItemPresets } from '../ItemPresets'
 import { registerInspectorSection } from '../registry'
 
 function ItemSection() {
@@ -101,6 +102,7 @@ function ItemSection() {
           })
         }
       />
+      <ItemPresets item={item} entry={entry} />
       {slots.map((slot) => {
         const picker = (
           <MaterialPicker
@@ -134,6 +136,7 @@ function ItemSection() {
         )
       })}
       <div className="multi-actions">
+        {level && <ApplyToAllButton item={item} entry={entry} level={level} />}
         <button type="button" onClick={() => copyStyleFromSelection()}>
           {tr('Copy style')}
         </button>

@@ -1188,6 +1188,15 @@ export const en = {
   'Not enough room here': 'Not enough room here',
   Snap: 'Snap',
   'Dress room': 'Dress room',
+  'Forest velvet': 'Forest velvet',
+  'Bouclé wool': 'Bouclé wool',
+  'Pale oak': 'Pale oak',
+  'Navy': 'Navy',
+  'Marble top': 'Marble top',
+  'Sage': 'Sage',
+  'Favourite': 'Favourite',
+  'Apply to all {name}': 'Apply to all {name}',
+  'Preset': 'Preset',
 } as const
 
 export type MessageKey = keyof typeof en
