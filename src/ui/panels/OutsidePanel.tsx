@@ -224,6 +224,19 @@ function OutsideBody() {
       >
         <T k="Flatten under house" />
       </button>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={terrain?.stripes === true}
+          onChange={(event) => {
+            const checked = event.target.checked
+            useStore.getState().apply('Mowed stripes', (draft) => {
+              draft.terrain.stripes = checked
+            })
+          }}
+        />
+        <T k="Mowed stripes" />
+      </label>
       <p className="readout">
         {tr('Plot {area} · {plants} plants · {water} water', { area: formatArea(area, units), plants: terrain?.plants.length ?? 0, water: terrain?.water.length ?? 0 })}
       </p>

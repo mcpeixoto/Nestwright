@@ -4,16 +4,20 @@ import {
   int,
   materialColor,
   max,
+  mix,
   mx_noise_float,
   normalize,
   normalView,
   positionWorld,
+  sin,
+  step,
   texture,
   uniform,
   uv,
   vec3,
   vec4,
 } from 'three/tsl'
+import { setGrassStripes } from './grass'
 import { albedoTint, loadPbrMaps, type PbrMaps } from '../../materials/pbrTextures'
 import { decodeSplat, splatLength } from '../../model/terrain'
 import type { Terrain } from '../../model/types'
@@ -299,6 +303,14 @@ export const LAWN_SCAN_ID = 'lawn-fine'
 const LAWN_NORMAL_STRENGTH = 0.6
 /** How far (±) the two-scale macro noise moves lawn and meadow brightness. */
 export const LAWN_MACRO_AMOUNT = 0.16
+/** Mowed stripes on lawn and meadow (0/1): 0.9 m bands along world x, matching the blades. */
+export const lawnStripes = uniform(0)
+
+/** Mowed stripes on or off, for the lawn splat and its grass blades together. */
+export function setLawnStripes(on: boolean): void {
+  lawnStripes.value = on ? 1 : 0
+  setGrassStripes(on)
+}
 
 function flatNormalTexture(): THREE.DataTexture {
   // Two-channel normal (X in G, Y in A, as the content pipeline packs it): 128 reads as 0, so flat.
@@ -325,7 +337,8 @@ function macroVariation(): THREE.Node<'float'> {
   const xz = positionWorld.xz
   const broad = mx_noise_float(xz.mul(0.045))
   const patch = mx_noise_float(xz.mul(0.33))
-  return broad.mul(0.65).add(patch.mul(0.35)).mul(LAWN_MACRO_AMOUNT * 2).add(1)
+  const stripes = mix(1, mix(0.94, 1.06, step(0, sin(positionWorld.x.mul(Math.PI / 0.9)))), lawnStripes)
+  return broad.mul(0.65).add(patch.mul(0.35)).mul(LAWN_MACRO_AMOUNT * 2).add(1).mul(stripes)
 }
 
 interface LawnSlots {
