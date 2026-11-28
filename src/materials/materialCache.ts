@@ -1,14 +1,14 @@
 import * as THREE from 'three'
 import type { MaterialRef } from '../model/types'
-import { getMaterialDef, LEATHER_COAT, materialKind, SHEEN, type MaterialDef } from './library'
-import { albedoTint, loadPbrMaps, pbrScalars, type PbrMaps } from './pbrTextures'
+import { finishOf, getMaterialDef, LEATHER_COAT, materialKind, paintable, paintRoughness, SHEEN, type MaterialDef, type PaintFinish } from './library'
+import { albedoTint, loadPbrMaps, packedNormalNode, pbrScalars, type PbrMaps } from './pbrTextures'
 import { getPatternTextures } from './textures'
 import { reflectRoom } from '../view3d/lighting/reflectionProbe'
 import { attachFacadeWeathering } from './facadeWeathering'
 import { attachIndoorGrime } from './indoorGrime'
 import { antiTileNodes, baseSlots, baseSlotsOf } from './antiTile'
 import { applyBreakup, needsBreakup } from './floorBreakup'
-import { materialColor, materialRoughness } from 'three/tsl'
+import { materialColor, materialRoughness, mix, texture } from 'three/tsl'
 
 const cache = new Map<string, THREE.MeshStandardMaterial>()
 /** Cache key of every material this module handed out, so an outdoor twin can be found from a mesh. */
@@ -42,7 +42,10 @@ export function materialCacheKey(ref: MaterialRef | undefined, options?: Materia
   const tint = ref?.tint ?? ''
   const scale = ref?.scale && ref.scale > 0 ? ref.scale : 1
   const suffix = options?.facade ? FACADE_SUFFIX : options?.outdoor ? OUTDOOR_SUFFIX : options?.interior ? INTERIOR_SUFFIX : ''
-  return `${id}|${tint}|${scale}${suffix}`
+  // A finish only splits the key on paintable ids, so every older key stays as it was.
+  const def = ref?.finish ? getMaterialDef(id) : undefined
+  const finish = def && paintable(def) ? ref?.finish : undefined
+  return `${id}|${tint}|${scale}${finish ? '|' + finish : ''}${suffix}`
 }
 
 function baseKey(key: string): string {
@@ -108,7 +111,7 @@ function interiorTwinOf(material: THREE.Material, twinKey: string): THREE.MeshSt
   keys.set(twin, twinKey)
   const source = pbrSources.get(original)
   // Slots go on before grime wraps the twin, so a later anti-tiled scan swaps in underneath it.
-  if (source?.def.antiTile) baseSlots(twin)
+  if (source?.def.antiTile || source?.breakupFrom) baseSlots(twin)
   if (source) requestPbr(twin, source)
   attachIndoorGrime(twin)
   return twin
@@ -130,7 +133,7 @@ function twinOf(material: THREE.Material, twinKey: string): THREE.MeshStandardMa
   // A twin cloned before the scan arrived still has the procedural maps; give it its own swap.
   const source = pbrSources.get(original)
   // Slots go on before facade or weather wrap the twin, so a later scan swaps in underneath them.
-  if (source?.def.antiTile) baseSlots(twin)
+  if (source?.def.antiTile || source?.breakupFrom) baseSlots(twin)
   if (source) requestPbr(twin, source)
   return twin
 }
@@ -142,6 +145,10 @@ interface PbrSource {
   /** Roughness / metalness the material should average to, after per-id overrides. */
   roughness: number
   metalness: number
+  /** Paint finish of a paintable def (already folded into `roughness`). */
+  finish?: PaintFinish
+  /** A paint with no scan of its own borrows this scan's normal and roughness (see applyPaintBreakup). */
+  breakupFrom?: string
 }
 
 const pbrSources = new WeakMap<THREE.Material, PbrSource>()
@@ -181,6 +188,7 @@ function mapSignature(mat: THREE.MeshStandardMaterial): string {
  * far from the library colour to tint (see `albedoTint`). Exported for tests.
  */
 export function applyPbrMaps(mat: THREE.MeshStandardMaterial, source: PbrSource, maps: PbrMaps): boolean {
+  if (source.breakupFrom) return applyPaintBreakup(mat, source, maps)
   const color = albedoTint(source.def.color, maps.info.meanAlbedoSrgb)
   if (!color) return false
   if (source.tint) color.multiply(new THREE.Color(source.tint))
@@ -225,9 +233,37 @@ export function applyPbrMaps(mat: THREE.MeshStandardMaterial, source: PbrSource,
   return true
 }
 
+/** How much of the borrowed plaster scan's normal and roughness variation a paint shows. */
+export const PAINT_BREAKUP = 0.2
+
+/**
+ * Paint over plaster: keep the paint's own colour and map, borrow the plaster scan's relief and
+ * roughness variation at PAINT_BREAKUP strength. Roughness goes through the base slot, so the
+ * indoor grime and facade wrappers on the twins stay on top. Binds map, normal, ORM and the
+ * shared detail normal: four textures at most.
+ */
+function applyPaintBreakup(mat: THREE.MeshStandardMaterial, source: PbrSource, maps: PbrMaps): boolean {
+  if (!maps.normal && !maps.orm) return false
+  const before = mapSignature(mat)
+  const slots = baseSlots(mat)
+  mat.normalMap = null
+  mat.bumpMap = null
+  mat.bumpScale = 1
+  mat.roughnessMap = null
+  mat.roughness = source.roughness
+  ;(mat as NodeSlots).normalNode = packedNormalNode(maps.normal, PAINT_BREAKUP * (maps.info.normalScale ?? 1), { detail: true })
+  const meanRough = maps.info.meanOrm?.[1] || 0.5
+  slots.roughness.target = maps.orm
+    ? materialRoughness.mul(mix(1, texture(maps.orm).g.div(meanRough), PAINT_BREAKUP))
+    : materialRoughness
+  mat.userData = { ...mat.userData, scanned: source.breakupFrom }
+  if (mapSignature(mat) !== before) mat.needsUpdate = true
+  return true
+}
+
 function requestPbr(mat: THREE.MeshStandardMaterial, source: PbrSource): void {
   pbrSources.set(mat, source)
-  void loadPbrMaps(source.def.id, source.scale).then((maps) => {
+  void loadPbrMaps(source.breakupFrom ?? source.def.id, source.scale).then((maps) => {
     if (maps) applyPbrMaps(mat, source, maps)
   })
 }
@@ -313,6 +349,8 @@ export function getMaterial(ref: MaterialRef | undefined, options?: MaterialOpti
     mat.bumpMap = null
     mat.bumpScale = 0
   }
+  // Paints and plasters take their finish's roughness (the ref's finish, else the library one).
+  if (def && paintable(def)) mat.roughness = paintRoughness(def, ref)
   // The scalar multiplies the rough map, so divide by the map's mean: otherwise the grey
   // canvas (≈0.5) halves every material's roughness and plaster reads as satin.
   const target = { roughness: mat.roughness, metalness: mat.metalness }
@@ -324,6 +362,11 @@ export function getMaterial(ref: MaterialRef | undefined, options?: MaterialOpti
   cache.set(key, mat)
   keys.set(mat, key)
   mat.needsUpdate = true
-  if (def && !NO_SCAN.has(def.id)) requestPbr(mat, { def, scale, tint, ...target })
+  if (def && !NO_SCAN.has(def.id)) {
+    const finish = finishOf(def, ref) ?? undefined
+    // Paints have no scan of their own: they borrow the white plaster's (cached, same textures).
+    const breakup = def.category === 'Paint' ? { breakupFrom: 'plaster-white' } : {}
+    requestPbr(mat, { def, scale, tint, ...target, ...(finish ? { finish } : {}), ...breakup })
+  }
   return mat
 }
