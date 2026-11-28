@@ -13,7 +13,12 @@ import {
 import { detectRooms } from './rooms'
 import { straightSkeleton, type SkelFace, type SkelVertex } from './skeleton'
 import { cleanRing, isConvex, isOrthogonal, offsetPolygon, orientedBoundingRect } from './polygon'
-import type { Level, Roof, Vec2 } from './types'
+import type { Level, MaterialRef, Roof, Vec2 } from './types'
+import { sampleFrame, wallFrame, wallLength } from './walls'
+import { crossGableRoof, ridgeSegments } from './roofGeometry'
+
+export { crossGableRoof, roofEdges, roofFaceArea, roofFaceSlope, roofSurfaceArea } from './roofGeometry'
+export type { RoofEdge, RoofEdgeKind } from './roofGeometry'
 
 export interface RoofVertex {
   x: number
@@ -30,7 +35,7 @@ export interface RoofFace {
 export interface RoofModel {
   footprint: Vec2[]
   faces: RoofFace[]
-  /** Hip and ridge segments in plan, for the 2D overlay. */
+  /** Ridge, hip and valley segments in plan (from `roofEdges`), for the 2D overlay. */
   ridges: [Vec2, Vec2][]
   /**
    * Hip roofs on polygons that are neither convex nor orthogonal use the
@@ -56,6 +61,33 @@ export function outerOutline(level: Level): Vec2[] {
   return outer.length >= 3 ? outer : boundary
 }
 
+/**
+ * The most common finish on the outside of the level's walls (the side whose probe point just
+ * past the wall face is in no room). Ties go to the first in wall order; no walls → white plaster.
+ */
+export function exteriorWallMaterial(level: Level): MaterialRef {
+  const rooms = detectRooms(level)
+  const counts = new Map<string, { ref: MaterialRef; n: number; order: number }>()
+  let order = 0
+  for (const wall of level.walls) {
+    if (wall.kind === 'railing') continue
+    const at = sampleFrame(wallFrame(wall), wallLength(wall) / 2)
+    for (const side of [1, -1] as const) {
+      const probe = add(at.point, scale(at.normal, side * (wall.thickness / 2 + 0.05)))
+      if (rooms.some((room) => pointInPolygon(probe, room.polygon))) continue
+      const ref = side === 1 ? wall.left : wall.right
+      const entry = counts.get(ref.id) ?? { ref, n: 0, order: order++ }
+      entry.n++
+      counts.set(ref.id, entry)
+    }
+  }
+  let best: { ref: MaterialRef; n: number; order: number } | null = null
+  for (const entry of counts.values()) {
+    if (!best || entry.n > best.n || (entry.n === best.n && entry.order < best.order)) best = entry
+  }
+  return best ? { ...best.ref } : { id: 'plaster-white' }
+}
+
 export function buildRoofModel(roof: Roof): RoofModel {
   const outline = cleanRing(roof.outline)
   const footprint = expand(outline, roof.overhang)
@@ -72,6 +104,9 @@ export function buildRoofModel(roof: Roof): RoofModel {
       break
     case 'gable':
       model = gableRoof(footprint, pitch, roof.ridgeAngle)
+      break
+    case 'cross-gable':
+      model = crossGableRoof(footprint, pitch, roof.ridgeAngle)
       break
     case 'hip':
       model = hipRoof(footprint, pitch, (time) => time * Math.tan(pitch))
@@ -139,7 +174,7 @@ function shedRoof(footprint: Vec2[], pitch: number, ridgeAngle: number): RoofMod
   return { footprint, faces: [{ kind: 'slope', ring }], ridges: [], usedBoundingRect: false, cutouts: [] }
 }
 
-function gableRoof(footprint: Vec2[], pitch: number, ridgeAngle: number): RoofModel {
+export function gableRoof(footprint: Vec2[], pitch: number, ridgeAngle: number): RoofModel {
   const frame = orientedFrame(footprint, ridgeAngle)
   const tan = Math.tan(pitch)
   const half = (frame.maxV - frame.minV) / 2
@@ -147,11 +182,9 @@ function gableRoof(footprint: Vec2[], pitch: number, ridgeAngle: number): RoofMo
   const ridgeH = half * tan
   const hits = lineHits(footprint, frame.center, frame.axis)
   const faces: RoofFace[] = []
-  const ridges: [Vec2, Vec2][] = []
   if (hits.length >= 2) {
     const a = hits[0]!
     const b = hits[hits.length - 1]!
-    ridges.push([a, b])
     const chains = splitRing(footprint, a, b)
     for (const chain of chains) {
       const ring: RoofVertex[] = [
@@ -179,7 +212,9 @@ function gableRoof(footprint: Vec2[], pitch: number, ridgeAngle: number): RoofMo
       ring: footprint.map((p) => ({ x: p.x, y: p.y, h: heightAt(p) })),
     })
   }
-  return { footprint, faces, ridges, usedBoundingRect: false, cutouts: [] }
+  const model: RoofModel = { footprint, faces, ridges: [], usedBoundingRect: false, cutouts: [] }
+  model.ridges = ridgeSegments(model)
+  return model
 }
 
 function hipRoof(footprint: Vec2[], pitch: number, heightOf: (time: number) => number): RoofModel {
@@ -197,8 +232,9 @@ function hipRoof(footprint: Vec2[], pitch: number, heightOf: (time: number) => n
     usedBoundingRect = true
     faces = skeletonFaces(source, heightOf) ?? []
   }
-  const ridges = ridgeLines(faces)
-  return { footprint: source, faces, ridges, usedBoundingRect, cutouts: [] }
+  const model: RoofModel = { footprint: source, faces, ridges: [], usedBoundingRect, cutouts: [] }
+  model.ridges = ridgeSegments(model)
+  return model
 }
 
 function mansardRoof(footprint: Vec2[], pitch: number): RoofModel {
@@ -281,34 +317,6 @@ function skeletonFaces(source: Vec2[], heightOf: (time: number) => number): Roof
     kind: 'slope' as const,
     ring: face.ring.map((v) => ({ x: v.x, y: v.y, h: heightOf(v.time) })),
   }))
-}
-
-function ridgeLines(faces: RoofFace[]): [Vec2, Vec2][] {
-  const lines: [Vec2, Vec2][] = []
-  const seen = new Set<string>()
-  for (const face of faces) {
-    const ring = face.ring
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i]
-      const b = ring[(i + 1) % ring.length]
-      if (!a || !b) continue
-      if (a.h < 1e-3 && b.h < 1e-3) continue
-      const key = edgeKey(a, b)
-      if (seen.has(key)) continue
-      seen.add(key)
-      lines.push([
-        { x: a.x, y: a.y },
-        { x: b.x, y: b.y },
-      ])
-    }
-  }
-  return lines
-}
-
-function edgeKey(a: Vec2, b: Vec2): string {
-  const ka = `${Math.round(a.x * 100)},${Math.round(a.y * 100)}`
-  const kb = `${Math.round(b.x * 100)},${Math.round(b.y * 100)}`
-  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
 }
 
 function clipTime(ring: SkelVertex[], inside: (time: number) => boolean, breakTime: number): SkelVertex[] {

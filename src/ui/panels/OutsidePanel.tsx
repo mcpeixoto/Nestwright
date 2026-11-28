@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { polygonArea } from '../../model/geometry'
+import { applySlope, platformUnderHouse, SLOPE_PRESETS, type SlopePreset } from '../../model/slope'
 import { flattenUnderHouse, FENCE_STYLES, PLANT_SPECIES, resampleTerrain, speciesProfile } from '../../model/terrain'
 import type { GroundLayer } from '../../model/types'
 import { GROUND_LAYERS } from '../../model/types'
@@ -187,6 +189,44 @@ function BrushControls() {
   )
 }
 
+const SLOPE_LABEL: Record<SlopePreset, string> = { flat: 'Flat', gentle: 'Gentle 5 %', hill: 'Hill 12 %' }
+
+function SlopeControls() {
+  const tr = useTranslate()
+  const [preset, setPreset] = useState<SlopePreset>('gentle')
+  const [direction, setDirection] = useState(0)
+  return (
+    <>
+      <label className="field">
+        <T k="Slope" />
+        <select value={preset} onChange={(event) => setPreset(event.target.value as SlopePreset)}>
+          {SLOPE_PRESETS.map((id) => (
+            <option key={id} value={id}>
+              {tr(SLOPE_LABEL[id])}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Slider label="Uphill direction" min={0} max={359} step={15} value={direction} onChange={setDirection} />
+      <button
+        type="button"
+        onClick={() => {
+          let volumes = { cut: 0, fill: 0 }
+          useStore.getState().apply('Apply slope', (draft) => {
+            applySlope(draft.terrain, preset, (direction * Math.PI) / 180)
+            volumes = platformUnderHouse(draft)
+          })
+          useStore
+            .getState()
+            .setMessage(tr('Platform: cut {cut} m³, fill {fill} m³', { cut: volumes.cut.toFixed(1), fill: volumes.fill.toFixed(1) }))
+        }}
+      >
+        <T k="Apply slope" />
+      </button>
+    </>
+  )
+}
+
 function OutsideBody() {
   const tr = useTranslate()
   const terrain = useStore((s) => s.project.terrain)
@@ -224,6 +264,7 @@ function OutsideBody() {
       >
         <T k="Flatten under house" />
       </button>
+      <SlopeControls />
       <p className="readout">
         {tr('Plot {area} · {plants} plants · {water} water', { area: formatArea(area, units), plants: terrain?.plants.length ?? 0, water: terrain?.water.length ?? 0 })}
       </p>

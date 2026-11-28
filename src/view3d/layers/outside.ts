@@ -137,7 +137,7 @@ function dispatch(tool: string, phase: 'down' | 'move' | 'up', point: Vec2, shif
   else if (tool === 'water') waterPointer(phase, point)
   else if (tool === 'fence') fencePointer(phase, point)
   else if (tool === 'path') pathPointer(phase, point)
-  else if (tool === 'plot-boundary') boundaryPointer(phase, point)
+  else if (tool === 'plot-boundary') boundaryPointer(phase, point, {})
   else if (tool === 'ivy') ivyPointer(phase, point, shift, wallId)
 }
 
@@ -171,6 +171,40 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
   cursor.renderOrder = 4
   cursor.raycast = () => {}
   ctx.scene.add(cursor)
+
+  // Sculpt ring: a line hugging the terrain at the brush radius (a Line, so outside the material cache).
+  const SCULPT_SEGMENTS = 48
+  const sculptRing = new THREE.LineLoop(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(SCULPT_SEGMENTS * 3), 3)),
+    new THREE.LineBasicMaterial({ color: 0xc8643b, depthTest: false }),
+  )
+  sculptRing.name = 'sculpt-ring'
+  sculptRing.renderOrder = 10
+  sculptRing.frustumCulled = false
+  sculptRing.visible = false
+  sculptRing.raycast = () => {}
+  ctx.scene.add(sculptRing)
+  let sculptPoint: Vec2 | null = null
+
+  const placeSculptRing = () => {
+    const terrain = project?.terrain
+    const radius = brushRadiusFor('terrain-sculpt')
+    const st = useStore.getState()
+    if (st.tool !== 'terrain-sculpt' || st.view === 'walk' || !sculptPoint || !terrain || radius == null) {
+      sculptRing.visible = false
+      return
+    }
+    const attr = sculptRing.geometry.getAttribute('position') as THREE.BufferAttribute
+    for (let i = 0; i < SCULPT_SEGMENTS; i++) {
+      const a = (i / SCULPT_SEGMENTS) * Math.PI * 2
+      const x = sculptPoint.x + Math.cos(a) * radius
+      const z = sculptPoint.y + Math.sin(a) * radius
+      const y = sampleHeight(terrain, x, z)
+      attr.setXYZ(i, x, (Number.isFinite(y) ? y : 0) + 0.03, z)
+    }
+    attr.needsUpdate = true
+    sculptRing.visible = true
+  }
 
   const preview = new THREE.Line(
     new THREE.BufferGeometry(),
@@ -268,6 +302,7 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
   }
 
   const placeCursor = (point: Vec2 | null, tool: string) => {
+    sculptPoint = tool === 'terrain-sculpt' && point ? { ...point } : null
     const radius = brushRadiusFor(tool)
     if (!point || radius == null) {
       cursor.visible = false
@@ -327,6 +362,7 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
     if (!OUTSIDE.has(tool)) {
       cursor.visible = false
       preview.visible = false
+      sculptPoint = null
       return
     }
     const wall = tool === 'ivy' ? wallPoint(event) : null
@@ -372,6 +408,7 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
       grass.update(ctx.camera)
       surround.update(ctx.camera)
       features.update(elapsed)
+      placeSculptRing()
       if (!dirty || !project || !view) return
       if (applied && elapsed - lastApply < 0.032) return
       dirty = false
@@ -406,6 +443,9 @@ function createOutsideGround(ctx: SceneLayerContext): SceneLayer {
       cursor.geometry.dispose()
       const cursorMat = cursor.material
       if (!Array.isArray(cursorMat)) cursorMat.dispose()
+      ctx.scene.remove(sculptRing)
+      sculptRing.geometry.dispose()
+      sculptRing.material.dispose()
       ctx.scene.remove(preview)
       preview.geometry.dispose()
       const previewMat = preview.material

@@ -57,6 +57,8 @@ export interface Settings {
   photo3dCommand: string
   /** Desktop only; mirrors the window state. */
   fullscreen: boolean
+  /** Metres. The dashed setback line drawn inside the plot boundary on the plan. */
+  plotSetback: number
 }
 
 const KEY = 'nestwright:settings'
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   briefStars: {},
   photo3dCommand: '',
   fullscreen: false,
+  plotSetback: 3,
 }
 
 function clamp(value: number, min: number, max: number, fallback: number): number {
@@ -137,6 +140,7 @@ export function normalizeSettings(partial: Partial<Settings> | null | undefined)
     briefStars: normalizeBriefStars(source.briefStars),
     photo3dCommand: normalizeCommandPath(source.photo3dCommand),
     fullscreen: source.fullscreen === true,
+    plotSetback: clamp(source.plotSetback ?? DEFAULT_SETTINGS.plotSetback, 0, 20, DEFAULT_SETTINGS.plotSetback),
   }
 }
 

@@ -127,7 +127,7 @@ export interface Stair {
   railing: boolean;
 }
 
-export type RoofShape = 'flat' | 'shed' | 'gable' | 'hip' | 'mansard' | 'dome';
+export type RoofShape = 'flat' | 'shed' | 'gable' | 'cross-gable' | 'hip' | 'mansard' | 'dome';
 
 export interface Roof {
   id: Id;
