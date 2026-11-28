@@ -1,4 +1,5 @@
 import type { CatalogEntry } from '../types'
+import { buildCabinet, buildShelfUnit } from '../families'
 import { clamp, cylinder, fourLegs, group, matOf, roundedBox } from '../parts'
 import { registerEntries } from '../registry'
 
@@ -7,10 +8,12 @@ const ref = (id: string) => ({ id })
 const entries: CatalogEntry[] = [
   {
     id: 'desk-l',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'L-shaped desk',
     category: 'office',
     tags: ['work', 'table'],
     defaultSize: { w: 1.6, d: 1.4, h: 0.75 },
+    surface: { height: 0.75 },
     price: 620,
     materialSlots: { top: ref('oak-planks'), legs: ref('metal-black') },
     build: (ctx) => {
@@ -28,10 +31,12 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'standing-desk',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'Standing desk',
     category: 'office',
     tags: ['work', 'table'],
     defaultSize: { w: 1.4, d: 0.7, h: 1.15 },
+    surface: { height: 1.15 },
     price: 740,
     materialSlots: { top: ref('oak-planks'), legs: ref('metal-black') },
     build: (ctx) => {
@@ -52,6 +57,7 @@ const entries: CatalogEntry[] = [
     category: 'office',
     tags: ['storage'],
     defaultSize: { w: 0.42, d: 0.5, h: 0.7 },
+    surface: { height: 0.7 },
     price: 180,
     materialSlots: { body: ref('metal-black'), metal: ref('metal-brass') },
     build: (ctx) => {
@@ -85,10 +91,12 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'shelving-unit',
+    roomTags: ['office', 'living', 'bedroom'],
     name: 'Shelving unit',
     category: 'office',
     tags: ['storage'],
     defaultSize: { w: 0.9, d: 0.35, h: 1.8 },
+    surface: { height: 1.8 },
     price: 240,
     materialSlots: { frame: ref('oak-planks'), books: ref('paint-navy') },
     build: (ctx) => {
@@ -138,6 +146,64 @@ const entries: CatalogEntry[] = [
       roundedBox(g, seat, 'seat', w * 0.1, h * 0.22, d * 0.55, w / 2 - w * 0.08, seatY + 0.02, 0, 0.012)
       return g
     },
+  },
+  {
+    id: 'printer',
+    name: 'Printer',
+    category: 'office',
+    tags: ['work'],
+    defaultSize: { w: 0.45, d: 0.4, h: 0.25 },
+    price: 180,
+    materialSlots: { body: ref('paint-charcoal'), metal: ref('steel-brushed') },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const metal = matOf(ctx, 'metal')
+      roundedBox(g, matOf(ctx, 'body'), 'body', w, h * 0.8, d, 0, h * 0.4, 0, 0.01)
+      roundedBox(g, metal, 'metal', w * 0.6, 0.01, d * 0.3, 0, h * 0.85, -d * 0.3, 0)
+      roundedBox(g, metal, 'metal', w * 0.7, h * 0.1, 0.01, 0, h * 0.95, d / 2 - 0.005, 0)
+      return g
+    },
+  },
+  {
+    id: 'bookshelf-tall',
+    name: 'Tall bookshelf',
+    category: 'office',
+    tags: ['storage'],
+    defaultSize: { w: 0.8, d: 0.3, h: 2.4 },
+    price: 390,
+    materialSlots: { frame: ref('walnut-planks'), shelf: ref('walnut-planks') },
+    build: (ctx) => buildShelfUnit(ctx, { shelves: 6, backPanel: true }),
+  },
+  {
+    id: 'desk-monitor-arm',
+    name: 'Desk with monitor arm',
+    category: 'office',
+    tags: ['work', 'table'],
+    defaultSize: { w: 1.4, d: 0.7, h: 1.15 },
+    surface: { height: 0.74 },
+    price: 560,
+    materialSlots: { top: ref('oak-planks'), legs: ref('metal-black'), metal: ref('aluminium-brushed'), screen: ref('metal-black') },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const hTop = h * 0.643
+      roundedBox(g, matOf(ctx, 'top'), 'top', w, 0.03, d, 0, hTop - 0.015, 0, 0.006)
+      fourLegs(g, matOf(ctx, 'legs'), 'legs', w, d, hTop - 0.03, 0.02)
+      cylinder(g, matOf(ctx, 'metal'), 'metal', 0.02, h - hTop - 0.02, 0, hTop + (h - hTop) / 2, -d * 0.4, 'y', 10)
+      roundedBox(g, matOf(ctx, 'screen'), 'screen', w * 0.45, (h - hTop) * 0.7, 0.02, 0, h - (h - hTop) * 0.35, -d * 0.3, 0.004)
+      return g
+    },
+  },
+  {
+    id: 'pedestal-drawers',
+    name: 'Drawer pedestal',
+    category: 'office',
+    tags: ['storage'],
+    defaultSize: { w: 0.42, d: 0.5, h: 0.6 },
+    price: 160,
+    materialSlots: { body: ref('plaster-white'), front: ref('plaster-white'), handle: ref('metal-black') },
+    build: (ctx) => buildCabinet(ctx, { doors: 0, drawers: 3, handle: 'bar', plinth: 0.03 }),
   },
 ]
 

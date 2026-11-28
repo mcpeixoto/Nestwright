@@ -25,6 +25,7 @@ function bedLike(ctx: Parameters<CatalogEntry['build']>[0], pillows: number): Re
 const entries: CatalogEntry[] = [
   {
     id: 'bed-king',
+    roomTags: ['bedroom'],
     name: 'King bed',
     category: 'bedroom',
     tags: ['sleep'],
@@ -83,10 +84,12 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'dresser',
+    roomTags: ['bedroom'],
     name: 'Dresser',
     category: 'bedroom',
     tags: ['storage'],
     defaultSize: { w: 1.0, d: 0.48, h: 0.9 },
+    surface: { height: 0.9 },
     price: 480,
     materialSlots: { body: ref('oak-planks'), metal: ref('metal-brass') },
     build: (ctx) => {
@@ -105,6 +108,7 @@ const entries: CatalogEntry[] = [
     category: 'bedroom',
     tags: ['storage'],
     defaultSize: { w: 1.05, d: 0.45, h: 1.35 },
+    surface: { height: 1.35 },
     price: 620,
     materialSlots: { body: ref('walnut-planks'), glass: ref('glass'), metal: ref('metal-brass') },
     build: (ctx) => {

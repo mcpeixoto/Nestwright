@@ -285,6 +285,7 @@ export function estimateBudget(project: Project): BudgetEstimate {
       )
     }
     for (const item of level.items ?? []) {
+      if (item.prop) continue
       const room = roomAt(rooms, item.position)
       const explicit = typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0
       push(

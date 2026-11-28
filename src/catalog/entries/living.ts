@@ -42,6 +42,7 @@ function sofa(ctx: BuildContext, seats: number, chaise: boolean): ReturnType<typ
 const entries: CatalogEntry[] = [
   {
     id: 'sofa-2',
+    roomTags: ['living'],
     name: 'Two-seat sofa',
     category: 'living',
     tags: ['seat', 'lounge'],
@@ -52,6 +53,7 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'sofa-corner',
+    roomTags: ['living'],
     name: 'Corner sofa',
     category: 'living',
     tags: ['seat', 'lounge'],
@@ -153,10 +155,12 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'tv-unit',
+    roomTags: ['living'],
     name: 'TV unit',
     category: 'living',
     tags: ['storage'],
     defaultSize: { w: 1.8, d: 0.42, h: 0.46 },
+    surface: { height: 0.46 },
     price: 420,
     materialSlots: { body: ref('oak-planks'), metal: ref('metal-black') },
     build: (ctx) => {
@@ -198,6 +202,7 @@ const entries: CatalogEntry[] = [
     category: 'living',
     tags: ['storage'],
     defaultSize: { w: 1.6, d: 0.45, h: 0.75 },
+    surface: { height: 0.75 },
     price: 680,
     materialSlots: { body: ref('walnut-planks'), metal: ref('metal-brass') },
     build: (ctx) => {
@@ -212,10 +217,12 @@ const entries: CatalogEntry[] = [
   },
   {
     id: 'side-table',
+    roomTags: ['living'],
     name: 'Side table',
     category: 'living',
     tags: ['table'],
     defaultSize: { w: 0.45, d: 0.45, h: 0.55 },
+    surface: { height: 0.55 },
     price: 160,
     materialSlots: { top: ref('oak-planks'), legs: ref('metal-black') },
     build: (ctx) => {

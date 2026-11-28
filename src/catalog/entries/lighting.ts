@@ -1,5 +1,5 @@
 import type { CatalogEntry } from '../types'
-import { clamp, cylinder, group, markShade, matOf, roundedBox, torusRing } from '../parts'
+import { clamp, cylinder, ellipsoid, group, markShade, matOf, roundedBox, torusRing } from '../parts'
 import { registerEntries } from '../registry'
 
 const ref = (id: string) => ({ id })
@@ -158,6 +158,152 @@ const entries: CatalogEntry[] = [
       roundedBox(g, matOf(ctx, 'metal'), 'metal', w, h, d, 0, h / 2, 0, 0.002)
       const glow = roundedBox(g, matOf(ctx, 'glow'), 'glow', w * 0.96, h * 0.35, d * 0.4, 0, h * 0.55, 0, 0)
       markShade(glow)
+      return g
+    },
+  },
+  {
+    id: 'desk-lamp',
+    name: 'Desk lamp',
+    category: 'lighting',
+    tags: ['light'],
+    defaultSize: { w: 0.18, d: 0.35, h: 0.45 },
+    price: 65,
+    materialSlots: { metal: ref('metal-black'), shade: ref('metal-black') },
+    light: { color: '#fff1dc', intensity: 10, lumens: 400, kelvin: 3000, distance: 3, offsetY: 0.4, spot: true, angle: 0.9 },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const metal = matOf(ctx, 'metal')
+      const r = Math.min(w / 2, d * 0.25)
+      const zBase = d / 2 - r
+      const zHead = -d / 2 + r
+      const base = cylinder(g, metal, 'metal', 0.5, 0.02, 0, 0.01, zBase, 'y', 18)
+      base.scale.set(w, 1, r * 2)
+      cylinder(g, metal, 'metal', 0.008, h * 0.84, 0, 0.02 + h * 0.42, zBase, 'y', 8)
+      cylinder(g, metal, 'metal', 0.008, zBase - zHead, 0, h * 0.86, (zBase + zHead) / 2, 'z', 8)
+      const head = cylinder(g, matOf(ctx, 'shade'), 'shade', r, h * 0.14, 0, h * 0.93, zHead, 'y', 16)
+      markShade(head)
+      return g
+    },
+  },
+  {
+    id: 'tripod-floor-lamp',
+    name: 'Tripod floor lamp',
+    category: 'lighting',
+    tags: ['light'],
+    defaultSize: { w: 0.55, d: 0.55, h: 1.55 },
+    price: 190,
+    materialSlots: { legs: ref('oak-planks'), shade: ref('fabric-linen') },
+    light: { color: '#ffe6c2', intensity: 16, lumens: 800, kelvin: 2700, distance: 6, offsetY: 1.3 },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const legs = matOf(ctx, 'legs')
+      const r = Math.min(w, d) * 0.4
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2
+        cylinder(g, legs, 'legs', 0.015, h * 0.75, r * Math.cos(a), h * 0.375, r * Math.sin(a), 'y', 8)
+      }
+      const shade = cylinder(g, matOf(ctx, 'shade'), 'shade', 0.5, h * 0.22, 0, h * 0.89, 0, 'y', 20)
+      shade.scale.set(w, 1, d)
+      markShade(shade)
+      return g
+    },
+  },
+  {
+    id: 'picture-light',
+    name: 'Picture light',
+    category: 'lighting',
+    tags: ['light'],
+    defaultSize: { w: 0.4, d: 0.12, h: 0.08 },
+    price: 85,
+    materialSlots: { metal: ref('metal-brass') },
+    mount: 'wall',
+    mountHeight: 1.9,
+    light: { color: '#fff4e0', intensity: 8, lumens: 300, kelvin: 2700, distance: 2.5, offsetY: 0.0, spot: true, angle: 1.1 },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const metal = matOf(ctx, 'metal')
+      const rt = Math.min(h * 0.25, d * 0.25)
+      roundedBox(g, metal, 'metal', Math.min(w * 0.2, 0.06), h, 0.01, 0, h / 2, -d / 2 + 0.005, 0.002)
+      const zFrom = -d / 2 + 0.01
+      const zTo = d / 2 - rt
+      cylinder(g, metal, 'metal', 0.008, zTo - zFrom, 0, h - rt, (zFrom + zTo) / 2, 'z', 8)
+      const tube = cylinder(g, metal, 'metal', rt, w, 0, h - rt, d / 2 - rt, 'x', 14)
+      markShade(tube)
+      return g
+    },
+  },
+  {
+    id: 'linear-pendant',
+    name: 'Linear pendant',
+    category: 'lighting',
+    tags: ['light'],
+    defaultSize: { w: 1.2, d: 0.08, h: 0.9 },
+    price: 260,
+    materialSlots: { metal: ref('metal-black'), shade: ref('plaster-white') },
+    mount: 'ceiling',
+    params: [{ key: 'length', label: 'Length', kind: 'number', min: 0.6, max: 2.4, step: 0.1, default: 1.2 }],
+    light: { color: '#fff6ea', intensity: 30, lumens: 1800, kelvin: 3000, distance: 6, offsetY: 0.05 },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const metal = matOf(ctx, 'metal')
+      roundedBox(g, metal, 'metal', w * 0.2, 0.02, d, 0, h - 0.01, 0, 0.004)
+      for (const x of [-w * 0.35, w * 0.35]) {
+        cylinder(g, metal, 'metal', 0.003, h - 0.08, x, (h - 0.08) / 2 + 0.06, 0, 'y', 6)
+      }
+      const bar = roundedBox(g, matOf(ctx, 'shade'), 'shade', w, 0.06, d, 0, 0.03, 0, 0.01)
+      markShade(bar)
+      return g
+    },
+  },
+  {
+    id: 'under-cabinet-light',
+    name: 'Under-cabinet light',
+    category: 'lighting',
+    tags: ['light'],
+    defaultSize: { w: 0.6, d: 0.04, h: 0.03 },
+    price: 40,
+    materialSlots: { metal: ref('aluminium-brushed'), shade: ref('plaster-white') },
+    mount: 'wall',
+    mountHeight: 1.45,
+    params: [{ key: 'length', label: 'Length', kind: 'number', min: 0.3, max: 1.8, step: 0.1, default: 0.6 }],
+    light: { color: '#fff8ee', intensity: 12, lumens: 500, kelvin: 4000, distance: 2.5, offsetY: 0.0 },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      roundedBox(g, matOf(ctx, 'metal'), 'metal', w, h, d, 0, h / 2, 0, 0.004)
+      const diffuser = roundedBox(g, matOf(ctx, 'shade'), 'shade', w - 0.01, 0.006, d - 0.01, 0, 0.003, 0, 0)
+      markShade(diffuser)
+      return g
+    },
+  },
+  {
+    id: 'ceiling-fan-light',
+    name: 'Ceiling fan with light',
+    category: 'lighting',
+    tags: ['light'],
+    defaultSize: { w: 1.2, d: 1.2, h: 0.45 },
+    price: 320,
+    materialSlots: { metal: ref('steel-brushed'), blades: ref('walnut-planks'), shade: ref('plaster-white') },
+    mount: 'ceiling',
+    light: { color: '#fff4e0', intensity: 32, lumens: 1200, kelvin: 3000, distance: 8, offsetY: 0.08 },
+    build: (ctx) => {
+      const { w, d, h } = ctx.size
+      const g = group()
+      const metal = matOf(ctx, 'metal')
+      const blades = matOf(ctx, 'blades')
+      cylinder(g, metal, 'metal', 0.02, h * 0.5, 0, h * 0.75, 0, 'y', 8)
+      cylinder(g, metal, 'metal', 0.09, h * 0.2, 0, h * 0.4, 0, 'y', 18)
+      const y = h * 0.42
+      for (const s of [-1, 1]) {
+        roundedBox(g, blades, 'blades', w * 0.5 - 0.1, 0.012, d * 0.1, s * (w * 0.25 + 0.05), y, 0, 0.004)
+        roundedBox(g, blades, 'blades', w * 0.1, 0.012, d * 0.5 - 0.1, 0, y, s * (d * 0.25 + 0.05), 0.004)
+      }
+      const shade = ellipsoid(g, matOf(ctx, 'shade'), 'shade', Math.min(0.3, w * 0.5), h * 0.3, Math.min(0.3, d * 0.5), 0, h * 0.15, 0)
+      markShade(shade)
       return g
     },
   },

@@ -10,6 +10,7 @@ import {
   wallPieces,
   wallReaches,
 } from './clearance'
+import { surfaceElevationAt, type SurfaceLookup } from './surfaces'
 import type { Item, Level, Vec2 } from './types'
 
 export type GhostPose = Pick<Item, 'position' | 'rotation' | 'size' | 'elevation' | 'catalogId'>
@@ -30,42 +31,30 @@ export function ghostOverlaps(level: Level, pose: GhostPose, ignore: readonly st
   return false
 }
 
-/** Catalog fields `dropElevation` reads. `surface` comes with c01 (height of the usable top). */
-export type DropEntry = Pick<CatalogEntry, 'defaultSize' | 'mount' | 'mountHeight' | 'tags'> & {
-  id?: string
-  surface?: number
-}
+/** Catalog fields `dropElevation` reads. */
+export type DropEntry = Pick<CatalogEntry, 'defaultSize' | 'mount' | 'mountHeight' | 'tags' | 'surface'>
 
+/** Entries without `surface` whose tags mark a usable top (their full height). */
 const SURFACE_TAGS = ['table', 'desk', 'counter', 'nightstand']
 /** Surfaces higher than this (wardrobe tops, shelves) are not drop targets. */
 const SURFACE_MAX = 1.2
 
-function containsPoint(item: Item, point: Vec2): boolean {
-  const c = Math.cos(item.rotation)
-  const s = Math.sin(item.rotation)
-  const dx = point.x - item.position.x
-  const dy = point.y - item.position.y
-  const lx = dx * c + dy * s
-  const ly = -dx * s + dy * c
-  return Math.abs(lx) <= item.size.w / 2 && Math.abs(ly) <= item.size.d / 2
+const dropSurface: SurfaceLookup = (id) => {
+  const host = getEntry(id)
+  if (!host) return undefined
+  if (host.surface) return host
+  if (host.tags.some((tag) => SURFACE_TAGS.includes(tag))) {
+    return { surface: { height: host.defaultSize.h }, defaultSize: host.defaultSize }
+  }
+  return undefined
 }
 
 /** Base height for an item dropped at `point`: ceiling, wall mount, a table top under it, or the floor. */
 export function dropElevation(level: Level, point: Vec2, entry: DropEntry, levelHeight: number): number {
   const h = entry.defaultSize.h
-  if (entry.mount === 'ceiling' || entry.id === 'pendant-lamp') return Math.max(0, levelHeight - h)
+  if (entry.mount === 'ceiling') return Math.max(0, levelHeight - h)
   if (entry.mount === 'wall') return Math.max(0, Math.min(entry.mountHeight ?? 1.45, levelHeight - h))
   // Only small things go on surfaces: a wardrobe is never put on a table.
   if (h > 0.9 || entry.defaultSize.w > 0.8) return 0
-  let best = 0
-  for (const item of level.items) {
-    if (!containsPoint(item, point)) continue
-    const host = getEntry(item.catalogId) as DropEntry | undefined
-    if (!host) continue
-    if (host.surface === undefined && !host.tags.some((tag) => SURFACE_TAGS.includes(tag))) continue
-    if (item.elevation + item.size.h > SURFACE_MAX) continue
-    const top = item.elevation + (host.surface ?? item.size.h)
-    if (top > best) best = top
-  }
-  return best
+  return surfaceElevationAt(level, point, dropSurface, SURFACE_MAX)
 }

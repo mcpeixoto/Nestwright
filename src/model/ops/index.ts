@@ -2,6 +2,7 @@ import { createOpening, createWall } from '../defaults'
 import { add, dist, pointInPolygon, segmentIntersection, sub } from '../geometry'
 import { newId } from '../ids'
 import { detectRooms } from '../rooms'
+import { touchItem } from '../dress'
 import type { Item, Level, Opening, OpeningType, Vec2, Wall } from '../types'
 import {
   JOIN_EPS,
@@ -279,6 +280,7 @@ export function moveItems(level: Level, ids: readonly string[], delta: Vec2): vo
   for (const item of level.items) {
     if (!set.has(item.id) || item.locked) continue
     item.position = { x: item.position.x + delta.x, y: item.position.y + delta.y }
+    touchItem(item)
   }
 }
 
@@ -287,6 +289,7 @@ export function rotateItems(level: Level, ids: readonly string[], deltaRad: numb
   for (const item of level.items) {
     if (!set.has(item.id) || item.locked) continue
     item.rotation += deltaRad
+    touchItem(item)
   }
 }
 

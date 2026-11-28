@@ -2,29 +2,6 @@ import { getEntry } from '../catalog/registry'
 import { en, type MessageKey } from './en'
 import { translate } from './index'
 
-const NAME_KEYS: Record<string, MessageKey> = {
-  'sofa-3': 'catalog.sofa-3',
-  armchair: 'catalog.armchair',
-  'coffee-table': 'catalog.coffee-table',
-  'dining-table': 'catalog.dining-table',
-  'dining-chair': 'catalog.dining-chair',
-  'bed-double': 'catalog.bed-double',
-  'bed-single': 'catalog.bed-single',
-  nightstand: 'catalog.nightstand',
-  wardrobe: 'catalog.wardrobe',
-  desk: 'catalog.desk',
-  'office-chair': 'catalog.office-chair',
-  bookshelf: 'catalog.bookshelf',
-  'floor-lamp': 'catalog.floor-lamp',
-  'pendant-lamp': 'catalog.pendant-lamp',
-  rug: 'catalog.rug',
-  'plant-pot': 'catalog.plant-pot',
-  toilet: 'catalog.toilet',
-  bathtub: 'catalog.bathtub',
-  shower: 'catalog.shower',
-  washbasin: 'catalog.washbasin',
-}
-
 const CATEGORY_KEYS: Record<string, MessageKey> = {
   living: 'category.living',
   dining: 'category.dining',
@@ -37,6 +14,11 @@ const CATEGORY_KEYS: Record<string, MessageKey> = {
   decor: 'category.decor',
   plants: 'category.plants',
   structure: 'category.structure',
+  appliances: 'category.appliances',
+  kids: 'category.kids',
+  laundry: 'category.laundry',
+  hall: 'category.hall',
+  storage: 'category.storage',
 }
 
 const MATERIAL_CATEGORY_KEYS: Record<string, MessageKey> = {
@@ -59,11 +41,12 @@ function known(key: string): boolean {
 }
 
 /**
- * Dictionary key for a catalog entry's name: the original `catalog.<id>` keys, otherwise the
- * English name itself. Undefined when the name has no translation yet.
+ * Dictionary key for a catalog entry's name: `catalog.<id>` when the dictionary has it,
+ * otherwise the English name itself (imported models, packs). Undefined when neither exists.
  */
 export function catalogNameKey(id: string, name: string): string | undefined {
-  return NAME_KEYS[id] ?? (known(name) ? name : undefined)
+  const key = `catalog.${id}`
+  return known(key) ? key : known(name) ? name : undefined
 }
 
 /** Catalog display name. Untranslated names (imported models, packs) show as they are. */

@@ -285,6 +285,7 @@ const entries: CatalogEntry[] = [
     category: 'decor',
     tags: ['storage'],
     defaultSize: { w: 0.9, d: 0.22, h: 0.08 },
+    surface: { height: 0.08 },
     price: 40,
     mount: 'wall',
     mountHeight: 1.4,
