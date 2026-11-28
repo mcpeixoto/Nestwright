@@ -154,3 +154,18 @@ export function swatchColor(id: string): string {
 }
 
 export const MATERIAL_CATEGORIES: string[] = [...new Set(MATERIALS.map((m) => m.category))]
+
+/** Which shading lobe a library material gets in 3D (see materialCache getMaterial). */
+export type MaterialKind = 'fabric' | 'leather' | 'weave' | 'standard'
+
+export function materialKind(def: MaterialDef): MaterialKind {
+  if (def.id.startsWith('leather-')) return 'leather'
+  if (def.category === 'Fabric' && def.pattern.kind === 'weave') return 'weave'
+  if (def.category === 'Fabric') return 'fabric'
+  return 'standard'
+}
+
+/** Fabric sheen lobe; the sheen colour is the albedo lerped this far toward white. */
+export const SHEEN = { sheen: 0.6, sheenRoughness: 0.7, lighten: 0.35 }
+/** Thin clearcoat on the leathers. */
+export const LEATHER_COAT = { clearcoat: 0.15, clearcoatRoughness: 0.5 }

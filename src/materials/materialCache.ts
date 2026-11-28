@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { MaterialRef } from '../model/types'
-import { getMaterialDef, type MaterialDef } from './library'
+import { getMaterialDef, LEATHER_COAT, materialKind, SHEEN, type MaterialDef } from './library'
 import { albedoTint, loadPbrMaps, pbrScalars, type PbrMaps } from './pbrTextures'
 import { getPatternTextures } from './textures'
 import { reflectRoom } from '../view3d/lighting/reflectionProbe'
@@ -77,6 +77,7 @@ function twinOf(material: THREE.Material, twinKey: string): THREE.MeshStandardMa
   const hit = cache.get(twinKey)
   if (hit) return hit
   const original = cache.get(baseKey(twinKey)) ?? (material as unknown as THREE.MeshStandardMaterial)
+  // clone() keeps the subclass: a physical fabric/leather twin keeps its sheen or clearcoat.
   const twin = original.clone()
   twin.userData = { ...original.userData, outdoor: true }
   // Outdoors reflects the sky, never the camera's room (clone() does not copy envNode anyway).
@@ -105,6 +106,18 @@ const NO_SCAN = new Set(['glass', 'frosted-glass', 'mirror'])
 /** Node slots three's WebGPU build reads off a classic material when it converts it. */
 type NodeSlots = THREE.MeshStandardMaterial & { normalNode?: THREE.Node | null }
 
+/** Sheen tint for a fabric: its albedo lightened toward white, so the grazing rim reads as fibre. */
+export function sheenColorFor(color: THREE.Color): THREE.Color {
+  return color.clone().lerp(new THREE.Color(1, 1, 1), SHEEN.lighten)
+}
+
+/** Library colour × tint: what the swatch shows, independent of any map multiplier. */
+function swatchColour(def: MaterialDef | undefined, tint: string): THREE.Color {
+  const color = new THREE.Color(def?.color ?? '#f4f1ea')
+  if (tint) color.multiply(new THREE.Color(tint))
+  return color
+}
+
 function mapSignature(mat: THREE.MeshStandardMaterial): string {
   const nodes = mat as NodeSlots
   return [mat.map, mat.normalMap, nodes.normalNode, mat.roughnessMap, mat.metalnessMap, mat.aoMap, mat.bumpMap]
@@ -124,6 +137,11 @@ export function applyPbrMaps(mat: THREE.MeshStandardMaterial, source: PbrSource,
   const scalars = pbrScalars(source.roughness, source.metalness, maps.info.meanOrm)
   mat.map = maps.albedo
   mat.color.copy(color)
+  // The sheen lobe follows the swatch, not the tint-corrected scan multiplier.
+  const physical = mat as THREE.MeshPhysicalMaterial
+  if (physical.isMeshPhysicalMaterial && physical.sheen > 0) {
+    physical.sheenColor.copy(sheenColorFor(swatchColour(source.def, source.tint)))
+  }
   // The scan's normal is two-channel (see PbrMaps.normalNode); normalMap would read it as XYZ.
   mat.normalMap = null
   ;(mat as NodeSlots).normalNode = maps.normalNode
@@ -165,10 +183,13 @@ export function getMaterial(ref: MaterialRef | undefined, options?: MaterialOpti
   if (hit) return hit
 
   const def = getMaterialDef(id) ?? getMaterialDef('plaster-white')
-  const mat = new THREE.MeshStandardMaterial({
-    roughness: def?.roughness ?? 0.8,
-    metalness: def?.metalness ?? 0,
-  })
+  const kind = def ? materialKind(def) : 'standard'
+  const params = { roughness: def?.roughness ?? 0.8, metalness: def?.metalness ?? 0 }
+  const mat =
+    kind === 'fabric' || kind === 'leather'
+      ? new THREE.MeshPhysicalMaterial(params)
+      : new THREE.MeshStandardMaterial(params)
+  mat.userData.kind = kind
   const maps = def ? getPatternTextures(def.id) : null
   if (maps && def) {
     const color = maps.color.clone()
@@ -191,9 +212,18 @@ export function getMaterial(ref: MaterialRef | undefined, options?: MaterialOpti
     rough.needsUpdate = true
     mat.needsUpdate = true
   } else {
-    const color = new THREE.Color(def?.color ?? '#f4f1ea')
-    if (tint) color.multiply(new THREE.Color(tint))
-    mat.color.copy(color)
+    mat.color.copy(swatchColour(def, tint))
+  }
+  if (mat instanceof THREE.MeshPhysicalMaterial) {
+    // Scalars only: a sheen or clearcoat map would cost samplers (16 per stage on Apple GPUs).
+    if (kind === 'fabric') {
+      mat.sheen = SHEEN.sheen
+      mat.sheenRoughness = SHEEN.sheenRoughness
+      mat.sheenColor.copy(sheenColorFor(swatchColour(def, tint)))
+    } else {
+      mat.clearcoat = LEATHER_COAT.clearcoat
+      mat.clearcoatRoughness = LEATHER_COAT.clearcoatRoughness
+    }
   }
   if (id === 'glass' || id === 'frosted-glass') {
     mat.transparent = true
