@@ -211,6 +211,16 @@ export function mitre(a: V3, b: V3): V3 {
   return sum.divideScalar(k)
 }
 
+/** Turn a sheet's UVs a quarter turn, (u, v) → (v, −u), so plank grain runs the other way. */
+export function rotateUvs(sheet: Sheet): void {
+  const uv = sheet.uv
+  for (let i = 0; i + 1 < uv.length; i += 2) {
+    const u = uv[i]!
+    uv[i] = uv[i + 1]!
+    uv[i + 1] = -u
+  }
+}
+
 /**
  * Box with every edge chamfered by `c` (centred on x, y, z, axis-aligned in the sheet's frame).
  * 44 triangles, against 12 for a sharp box.

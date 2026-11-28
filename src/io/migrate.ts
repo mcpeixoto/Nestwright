@@ -18,6 +18,7 @@ function invalid(key: string, vars: Record<string, string | number> = {}): Error
  * Optional ImportedAsset.fit too: absent means `uniform`, how every older import was fitted.
  * Optional Item.prop: absent means a player-placed item.
  * Optional MaterialRef.finish: absent means the library default finish.
+ * Optional Opening.leaf: absent means painted.
  */
 export function migrate(data: unknown): unknown {
   if (!data || typeof data !== 'object') {

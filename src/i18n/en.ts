@@ -1033,6 +1033,7 @@ export const en = {
   'Glow': 'Glow',
   'Handle': 'Handle',
   'Keys': 'Keys',
+  'Painted': 'Painted',
   'Leaf': 'Leaf',
   'Blades': 'Blades',
   'Legs': 'Legs',

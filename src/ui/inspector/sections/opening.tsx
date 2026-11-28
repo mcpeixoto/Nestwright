@@ -51,6 +51,24 @@ function OpeningSection() {
           ))}
         </select>
       </label>
+      {DOOR_TYPES.includes(opening.type) ? (
+        <label className="field">
+          <T k="Leaf" />
+          <select
+            value={opening.leaf ?? 'painted'}
+            onChange={(event) => {
+              const value = event.target.value as 'painted' | 'wood'
+              patchLevel('Door leaf', (draft) => {
+                const found = draft.openings.find((item) => item.id === id)
+                if (found) found.leaf = value
+              })
+            }}
+          >
+            <option value="painted">{tr('Painted')}</option>
+            <option value="wood">{tr('Wood')}</option>
+          </select>
+        </label>
+      ) : null}
       {wall ? (
         <>
           <LengthField

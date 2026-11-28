@@ -72,6 +72,8 @@ export interface Opening {
   flipSide?: boolean;
   flipHinge?: boolean;
   frame: MaterialRef;
+  /** Door leaf finish; absent means painted. */
+  leaf?: 'painted' | 'wood';
 }
 
 export type RoomType =

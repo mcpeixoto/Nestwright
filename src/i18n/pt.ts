@@ -1034,6 +1034,7 @@ export const pt: { [K in MessageKey]: string } = {
   'Glow': 'Brilho',
   'Handle': 'Puxador',
   'Keys': 'Teclas',
+  'Painted': 'Pintada',
   'Leaf': 'Folha',
   'Blades': 'Pás',
   'Legs': 'Pernas',

@@ -4,7 +4,7 @@ import { smudgeRoughnessNode } from '../materials/smudge'
 import { levelRooms, openingTrim, type OpeningTrim } from '../model/trim'
 import type { Level, MaterialRef, Opening, Room, Wall } from '../model/types'
 import { sampleFrame, wallFrame } from '../model/walls'
-import { chamferBox, extrude, prism, Sheet, sweep, vec3, type PathFrame, type ProfilePoint } from './trim'
+import { chamferBox, extrude, prism, rotateUvs, Sheet, sweep, vec3, type PathFrame, type ProfilePoint } from './trim'
 import { metricUVs } from './uv'
 import { TRIM_PAINT } from './walls'
 import { reflectRoom } from '../view3d/lighting/reflectionProbe'
@@ -114,6 +114,22 @@ export interface OpeningBuildContext {
   rooms?: readonly Room[]
 }
 
+/** Painted door leaf: white plaster at satin, so the raised panels read through their shadows. */
+export const DOOR_LEAF_PAINT: MaterialRef = { id: 'plaster-white', finish: 'satin' }
+/** Raised panels on a wood leaf: oak, grain turned across the leaf. */
+export const DOOR_PANEL_WOOD: MaterialRef = { id: 'oak-planks' }
+/** How far a raised panel stands proud of the leaf face, and its bevel. */
+export const PANEL_RAISE = 0.012
+export const PANEL_BEVEL = 0.003
+
+/** Leaf slab and panel materials for a door; an absent `leaf` means painted. */
+export function leafMaterials(opening: Opening): { leaf: MaterialRef; panel: MaterialRef } {
+  if (opening.leaf === 'wood') {
+    return { leaf: opening.frame.id === 'plaster-white' ? { id: 'oak-planks' } : opening.frame, panel: DOOR_PANEL_WOOD }
+  }
+  return { leaf: DOOR_LEAF_PAINT, panel: DOOR_LEAF_PAINT }
+}
+
 /** Painted openings take white trim; timber and metal frames carry their own material. */
 function trimRef(frame: MaterialRef): MaterialRef {
   return frame.id === 'plaster-white' ? TRIM_PAINT : frame
@@ -167,7 +183,9 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
   const depth = T
   const frameMat = getMaterial(opening.frame)
   const casingMat = getMaterial(trimRef(opening.frame))
-  const leafMat = getMaterial(opening.frame.id === 'plaster-white' ? { id: 'oak-planks' } : opening.frame)
+  const leafRefs = leafMaterials(opening)
+  const leafMat = getMaterial(leafRefs.leaf)
+  const panelMat = getMaterial(leafRefs.panel)
   const metal = getMaterial({ id: 'metal-black' })
   const brass = getMaterial({ id: 'metal-brass' })
   const border = Math.min(0.06, w * 0.08, h * 0.08)
@@ -276,7 +294,7 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
       pivot.position.set(hingeX, 0, 0)
       pivot.userData.doorLeaf = opening.id
       pivot.userData.hingeSign = hingeSign
-      buildLeaf(pivot, leafMat, brass, leafW, leafH, leafD, -hingeSign, side * 0.012)
+      buildLeaf(pivot, leafMat, panelMat, brass, leafW, leafH, leafD, -hingeSign, side * 0.012)
       group.add(pivot)
     }
   }
@@ -288,12 +306,13 @@ export function buildOpening(opening: Opening, wall: Wall, elevation: number, ct
 
 /**
  * A door leaf in its pivot's frame (hinge at x = 0): a chamfered slab with two raised panels on
- * each face and a lever handle on both sides. `toward` is the direction from the hinge to the
+ * each face (their own mesh, standing PANEL_RAISE proud) and a lever handle on both sides. `toward` is the direction from the hinge to the
  * lock edge.
  */
-function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, brass: THREE.Material, leafW: number, leafH: number, leafD: number, toward: number, z: number): void {
+function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, panelMat: THREE.Material, brass: THREE.Material, leafW: number, leafH: number, leafD: number, toward: number, z: number): void {
   const wood = new Sheet()
   const metal = new Sheet()
+  const raised = new Sheet()
   const cx = toward * (leafW / 2)
   const y0 = 0.005
   chamferBox(wood, leafW, leafH, leafD, cx, y0 + leafH / 2, z, 0.003)
@@ -307,7 +326,7 @@ function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, brass: THREE.Mat
   for (const face of [1, -1]) {
     for (const [p0, p1] of panels) {
       if (p1 - p0 < 0.1 || panelW < 0.1) continue
-      chamferBox(wood, panelW, p1 - p0, 0.008, cx, y0 + (p0 + p1) / 2, z + face * (leafD / 2), 0.0035)
+      chamferBox(raised, panelW, p1 - p0, PANEL_RAISE, cx, y0 + (p0 + p1) / 2, z + face * (leafD / 2 + PANEL_RAISE / 2), PANEL_BEVEL)
     }
     // Lever: a round rose, a short neck, and the lever pointing back to the hinge.
     const hx = toward * (leafW - 0.065)
@@ -319,6 +338,13 @@ function buildLeaf(pivot: THREE.Group, leafMat: THREE.Material, brass: THREE.Mat
   }
   const woodMesh = wood.mesh(leafMat)
   if (woodMesh) pivot.add(woodMesh)
+  // Panel planks run across the leaf, not up it.
+  rotateUvs(raised)
+  const panelMesh = raised.mesh(panelMat)
+  if (panelMesh) {
+    panelMesh.userData.doorPanels = true
+    pivot.add(panelMesh)
+  }
   const metalMesh = metal.mesh(brass)
   if (metalMesh) pivot.add(metalMesh)
 }
