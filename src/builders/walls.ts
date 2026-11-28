@@ -6,6 +6,7 @@ import { groundUnderWall } from '../model/slope'
 import type { Level, MaterialRef, Room, Terrain, Vec2, Wall } from '../model/types'
 import { JOIN_EPS, openingInterval, sampleFrame, wallFrame, wallLength, mitrePoint, type WallFrame } from '../model/walls'
 import { EAVE_DRIP, FACADE_ATTRIBUTE, NO_SPLASH, SILL_DRIP } from '../materials/facadeWeathering'
+import { GRIME_ATTRIBUTE } from '../materials/indoorGrime'
 import { buildRailing } from './railings'
 import { edgeStrip, Sheet, sweep, type PathFrame, type ProfilePoint } from './trim'
 
@@ -47,8 +48,23 @@ class Bucket {
   readonly weather: number[] = []
   /** Weather written with the next vertices: drip source height, drip strength, splash base. */
   drip: [number, number, number] = [0, 0, NO_SPLASH]
+  /** Indoor grime per vertex (see GRIME_ATTRIBUTE); only kept when `indoor`. */
+  readonly grime: number[] = []
+  /** Length of the wall along its face, and its plan start/direction (bevels are projected on it). */
+  wallLength = 0
+  wallStart: Vec2 = { x: 0, y: 0 }
+  wallDir: Vec2 = { x: 1, y: 0 }
 
-  constructor(readonly weathered = false) {}
+  constructor(
+    readonly weathered = false,
+    readonly indoor = false,
+  ) {}
+
+  /** Grime row for a vertex `d` metres along the wall on a floor at `elevation`. */
+  private grimeAt(elevation: number, d: number) {
+    const t = Math.min(Math.max(d, 0), this.wallLength)
+    this.grime.push(elevation, Math.min(t, this.wallLength - t))
+  }
 
   private get count(): number {
     return this.pos.length / 3
@@ -73,6 +89,7 @@ class Bucket {
     this.vert(b.x, yb, b.y, nx, 0, nz, u1, y0)
     this.vert(b.x, yt, b.y, nx, 0, nz, u1, y1)
     this.vert(a.x, yt, a.y, nx, 0, nz, u0, y1)
+    if (this.indoor) for (const u of [u0, u1, u1, u0]) this.grimeAt(elevation, u)
     // Left of a→b in the x/z plane. Flip the winding when that isn't the outward direction.
     const dx = b.x - a.x
     const dz = b.y - a.y
@@ -93,13 +110,20 @@ class Bucket {
   }
 
   /** Appends a trim sheet drawn with this face's material (edge bevels). */
-  absorb(sheet: Sheet) {
+  absorb(sheet: Sheet, elevation = 0) {
     const base = this.count
     this.pos.push(...sheet.pos)
     this.norm.push(...sheet.norm)
     this.uv.push(...sheet.uv)
     for (const i of sheet.idx) this.idx.push(base + i)
     if (this.weathered) for (let k = 0; k < sheet.pos.length / 3; k++) this.weather.push(...this.drip)
+    if (this.indoor) {
+      for (let k = 0; k < sheet.pos.length; k += 3) {
+        const dx = (sheet.pos[k] ?? 0) - this.wallStart.x
+        const dz = (sheet.pos[k + 2] ?? 0) - this.wallStart.y
+        this.grimeAt(elevation, dx * this.wallDir.x + dz * this.wallDir.y)
+      }
+    }
   }
 
   geometry(): THREE.BufferGeometry | null {
@@ -109,6 +133,7 @@ class Bucket {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.norm, 3))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
     if (this.weathered) geo.setAttribute(FACADE_ATTRIBUTE, new THREE.Float32BufferAttribute(this.weather, 3))
+    if (this.indoor) geo.setAttribute(GRIME_ATTRIBUTE, new THREE.Float32BufferAttribute(this.grime, 2))
     geo.setIndex(this.idx)
     return geo
   }
@@ -205,8 +230,13 @@ export function buildWall(wall: Wall, level: Level, neighbours: readonly Wall[],
   const frame = wallFrame(wall)
   const spans = spansFor(wall, level)
   // Each side splits where it stops facing a room: the outdoor part gets the weathered facade.
-  const left = new Bucket()
-  const right = new Bucket()
+  const left = new Bucket(false, true)
+  const right = new Bucket(false, true)
+  for (const b of [left, right]) {
+    b.wallLength = frame.length
+    b.wallStart = wall.a
+    b.wallDir = dist(wall.a, wall.b) > 1e-6 ? normalize(sub(wall.b, wall.a)) : { x: 1, y: 0 }
+  }
   const leftOut = new Bucket(true)
   const rightOut = new Bucket(true)
   const ends = new Bucket()
@@ -249,13 +279,13 @@ export function buildWall(wall: Wall, level: Level, neighbours: readonly Wall[],
   const bevels = edgeBevels(wall, level, frame, others, rooms)
   // Bevels go with the outdoor part when the side has one (outside corners are outdoors).
   leftOut.drip = rightOut.drip = [top, eaves, splash]
-  ;(leftOut.idx.length > 0 ? leftOut : left).absorb(bevels.left)
-  ;(rightOut.idx.length > 0 ? rightOut : right).absorb(bevels.right)
+  ;(leftOut.idx.length > 0 ? leftOut : left).absorb(bevels.left, level.elevation)
+  ;(rightOut.idx.length > 0 ? rightOut : right).absorb(bevels.right, level.elevation)
 
   const addPart = (bucket: Bucket, ref: Wall['left'], face: 'left' | 'right' | 'end') => {
     const geo = bucket.geometry()
     if (!geo) return
-    const mesh = new THREE.Mesh(geo, getMaterial(ref, bucket.weathered ? { facade: true } : undefined))
+    const mesh = new THREE.Mesh(geo, getMaterial(ref, bucket.weathered ? { facade: true } : bucket.indoor ? { interior: true } : undefined))
     tag(mesh, wall.id)
     mesh.userData.face = face
     if (bucket.weathered) mesh.userData.outdoor = true

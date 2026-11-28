@@ -18,6 +18,8 @@ export interface QualityProfile {
   plantDensity: number
   /** Grass blades around the camera: radius (m) and grid step (m); null is texture only. */
   grass: { radius: number; cell: number } | null
+  /** Window panes use physical transmission; off is the old alpha glass (no extra opaque pass). */
+  glassTransmission: boolean
   effects: QualityEffects
 }
 
@@ -39,6 +41,7 @@ const PROFILES: Record<GraphicsQuality, QualityProfile> = {
     lampShadowSlots: 2,
     plantDensity: 0.35,
     grass: null,
+    glassTransmission: false,
     effects: { bloom: false, gtao: false, ssr: false, ssgi: false, traa: false, fxaa: true },
   },
   medium: {
@@ -49,6 +52,7 @@ const PROFILES: Record<GraphicsQuality, QualityProfile> = {
     lampShadowSlots: 4,
     plantDensity: 0.65,
     grass: { radius: 24, cell: 0.34 },
+    glassTransmission: false,
     effects: { bloom: true, gtao: true, ssr: false, ssgi: false, traa: true, fxaa: false },
   },
   high: {
@@ -59,6 +63,7 @@ const PROFILES: Record<GraphicsQuality, QualityProfile> = {
     lampShadowSlots: 4,
     plantDensity: 1,
     grass: { radius: 30, cell: 0.24 },
+    glassTransmission: true,
     effects: { bloom: true, gtao: true, ssr: true, ssgi: false, traa: true, fxaa: false },
   },
   ultra: {
@@ -69,6 +74,7 @@ const PROFILES: Record<GraphicsQuality, QualityProfile> = {
     lampShadowSlots: 4,
     plantDensity: 1.35,
     grass: { radius: 36, cell: 0.22 },
+    glassTransmission: true,
     effects: { bloom: true, gtao: true, ssr: true, ssgi: true, traa: true, fxaa: false },
   },
 }

@@ -17,7 +17,7 @@ export function paintBrush(): MaterialRef {
 }
 
 export function setPaintBrush(next: MaterialRef): void {
-  brush = { id: next.id, ...(next.tint ? { tint: next.tint } : {}), ...(next.scale ? { scale: next.scale } : {}) }
+  brush = { id: next.id, ...(next.tint ? { tint: next.tint } : {}), ...(next.scale ? { scale: next.scale } : {}), ...(next.finish ? { finish: next.finish } : {}) }
   for (const listener of listeners) listener()
 }
 

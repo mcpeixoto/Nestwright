@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { contentUrl, transcoderPath } from '../../src/materials/contentUrl'
-import { getMaterialDef } from '../../src/materials/library'
+import { getMaterialDef, paintRoughness } from '../../src/materials/library'
 import { applyPbrMaps, getMaterial, outdoorVariant } from '../../src/materials/materialCache'
 import {
   albedoTint,
@@ -36,6 +36,11 @@ describe('scan geometry', () => {
     const node = packedNormalNode(new THREE.Texture()) as unknown as { unpackNormalMode: string }
     expect(node.unpackNormalMode).toBe(THREE.NormalGAPacking)
     expect(packedNormalNode(null)).toBeNull()
+  })
+
+  it('blends the shared detail normal into the scan normal', () => {
+    expect(packedNormalNode(new THREE.Texture(), 0.5, { detail: true })).not.toBeNull()
+    expect(packedNormalNode(null, 0.5, { detail: true })).toBeNull()
   })
 
   it('flags compressed textures that are not whole 4×4 blocks', () => {
@@ -148,7 +153,7 @@ describe('swapping scanned maps into a cached material', () => {
   it('without content, a library material keeps its def roughness (no halving)', () => {
     for (const id of ['plaster-white', 'concrete', 'marble']) {
       const def = getMaterialDef(id)!
-      expect(getMaterial({ id }).roughness).toBeCloseTo(def.roughness, 6)
+      expect(getMaterial({ id }).roughness).toBeCloseTo(paintRoughness(def), 6)
     }
   })
 })
