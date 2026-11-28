@@ -14,17 +14,18 @@ import { registerInspectorSection } from './registry'
 import { T } from '../../i18n/T'
 import { useTranslate } from '../../i18n'
 
-const LABELS: Record<KitchenModuleType, string> = {
-  'base-drawers': 'Drawers',
-  'base-doors': 'Doors',
-  sink: 'Sink',
-  hob: 'Hob',
-  oven: 'Oven',
-  dishwasher: 'Dishwasher',
-  'fridge-tall': 'Fridge',
-  corner: 'Corner',
-  'open-shelf': 'Open shelf',
-}
+/** Literal tr() calls so the i18n key scanners see each label in use. */
+const labels = (tr: (key: string) => string): Record<KitchenModuleType, string> => ({
+  'base-drawers': tr('Drawers'),
+  'base-doors': tr('Doors'),
+  sink: tr('Sink'),
+  hob: tr('Hob'),
+  oven: tr('Oven'),
+  dishwasher: tr('Dishwasher'),
+  'fridge-tall': tr('Fridge'),
+  corner: tr('Corner'),
+  'open-shelf': tr('Open shelf'),
+})
 
 function update(id: string, kind: NonNullable<ReturnType<typeof kitchenKind>>, recipe: (spec: KitchenSpec) => void) {
   patchLevel('Kitchen', (level) => {
@@ -71,7 +72,7 @@ function ModuleList({
           >
             {KITCHEN_MODULES.map((type) => (
               <option key={type} value={type}>
-                {tr(LABELS[type])}
+                {labels(tr)[type]}
               </option>
             ))}
           </select>
