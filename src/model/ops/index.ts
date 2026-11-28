@@ -252,6 +252,7 @@ export function deleteEntities(level: Level, ids: readonly string[]): void {
   level.columns = level.columns.filter((c) => !drop.has(c.id))
   level.slabs = level.slabs.filter((s) => !drop.has(s.id))
   level.dimensions = level.dimensions.filter((d) => !drop.has(d.id))
+  if (level.runs) level.runs = level.runs.filter((r) => !drop.has(r.id) && !wallIds.has(r.wallId))
   level.rooms = level.rooms.filter((room) => room.key.split(',').every((id) => !wallIds.has(id)))
 }
 
