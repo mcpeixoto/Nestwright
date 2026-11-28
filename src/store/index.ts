@@ -93,7 +93,8 @@ export interface StoreState {
   message: string
   /** Label of the pointer stroke currently grouping undo steps, if any. */
   stroke: string | null
-  apply: (label: string, recipe: (draft: Project) => void) => void
+  /** `coalesce: false` always records a new undo step. */
+  apply: (label: string, recipe: (draft: Project) => void, opts?: { coalesce?: boolean }) => void
   beginStroke: (label: string) => void
   endStroke: () => void
   undo: () => void
@@ -150,7 +151,7 @@ export const useStore = create<StoreState>((set, get) => ({
     set({ stroke: null })
   },
 
-  apply(label, recipe) {
+  apply(label, recipe, opts) {
     const now = Date.now()
     const current = get().project
     let rekey = new Map<string, string>()
@@ -172,7 +173,7 @@ export const useStore = create<StoreState>((set, get) => ({
     const last = past[past.length - 1]
     let history: HistoryEntry[]
     const sameStroke = stroke === label && last?.label === label
-    if (last && (sameStroke || (stroke == null && last.label === label && now - last.time <= COALESCE_MS))) {
+    if (last && opts?.coalesce !== false && (sameStroke || (stroke == null && last.label === label && now - last.time <= COALESCE_MS))) {
       history = [
         ...past.slice(0, -1),
         {

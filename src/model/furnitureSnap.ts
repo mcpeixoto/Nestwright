@@ -30,6 +30,10 @@ export interface SnapOptions {
   ignore?: readonly string[]
   /** false keeps the rotation (group drags); the wall snap then needs an already-square item. */
   rotate?: boolean
+  /** Back-edge distance that still snaps to a wall; defaults to WALL_SNAP_DISTANCE. */
+  wallDistance?: number
+  /** Only this wall may take the back-to-the-wall snap. */
+  onlyWall?: string
 }
 
 export interface SnapResult {
@@ -101,10 +105,12 @@ export function snapItemPose(level: Level, pose: SnapPose, opts: SnapOptions = {
   if (opts.snap === false) return result
   const rotate = opts.rotate !== false
   const walls = straightWalls(level)
+  const wallDistance = opts.wallDistance ?? WALL_SNAP_DISTANCE
 
   // Back to the wall.
   let best: { wall: StraightWall; n: Vec2; gap: number; rotation: number; along: number } | null = null
   for (const wall of walls) {
+    if (opts.onlyWall !== undefined && wall.id !== opts.onlyWall) continue
     const rel = { x: result.position.x - wall.a.x, y: result.position.y - wall.a.y }
     const along = dot(rel, wall.dir)
     if (along < 0 || along > wall.length) continue
@@ -116,7 +122,7 @@ export function snapItemPose(level: Level, pose: SnapPose, opts: SnapOptions = {
     if (off > (rotate ? WALL_SNAP_ANGLE : PARALLEL)) continue
     const rotation = rotate ? target : pose.rotation
     const gap = Math.abs(side) - wall.face - halfExtent(pose.size, rotation, n)
-    if (Math.abs(gap) > WALL_SNAP_DISTANCE) continue
+    if (Math.abs(gap) > wallDistance) continue
     if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { wall, n, gap, rotation, along }
   }
   let lockedAxis: Vec2 | null = null
