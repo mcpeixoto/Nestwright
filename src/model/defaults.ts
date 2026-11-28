@@ -101,6 +101,7 @@ export function createLevel(name: string, elevation: number): Level {
     slabs: [],
     items: [],
     dimensions: [],
+    runs: [],
   }
 }
 

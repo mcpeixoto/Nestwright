@@ -10,7 +10,7 @@ export interface Vec2 {
   y: number;
 }
 
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
 
 // ---------------------------------------------------------------- materials
 
@@ -195,6 +195,48 @@ export interface Item {
   prop?: boolean;
 }
 
+// ---------------------------------------------------------------- built-in runs
+
+export type RunKind = 'kitchen' | 'wardrobe' | 'vanity';
+export type RunModuleType =
+  | 'base-door'
+  | 'base-drawers'
+  | 'sink'
+  | 'hob'
+  | 'oven-tower'
+  | 'fridge-tall'
+  | 'corner'
+  | 'dishwasher'
+  | 'hinged-2'
+  | 'sliding'
+  | 'open-shelves'
+  | 'drawers'
+  | 'basin-60'
+  | 'basin-90'
+  | 'vanity-drawers';
+export interface RunModule {
+  id: Id;
+  type: RunModuleType;
+  width: number;
+}
+/** A run of cabinets standing against one wall. */
+export interface BuiltinRun {
+  id: Id;
+  kind: RunKind;
+  wallId: Id;
+  /** Distances from wall.a along the wall, metres; start < end. */
+  start: number;
+  end: number;
+  /** Which side of the wall the cabinets stand on: left of a→b or right. */
+  side: 'left' | 'right';
+  modules: RunModule[];
+  worktop?: MaterialRef;
+  front: MaterialRef;
+  /** Plinth height in metres (0 = none). */
+  plinth: number;
+  handle: 'bar' | 'knob' | 'groove';
+}
+
 // ---------------------------------------------------------------- levels
 
 /** Where the wall meets the ceiling: a 10 mm recessed gap, a cove cornice, or a plain corner. */
@@ -228,6 +270,8 @@ export interface Level {
   dimensions: { id: Id; a: Vec2; b: Vec2; offset: number }[];
   /** Skirting and ceiling-line trim; optional, defaults apply when absent. */
   trim?: LevelTrim;
+  /** Built-in cabinet runs (kitchen, wardrobe, vanity); absent on files older than version 2. */
+  runs?: BuiltinRun[];
 }
 
 // ---------------------------------------------------------------- outside
