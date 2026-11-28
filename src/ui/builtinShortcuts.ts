@@ -12,7 +12,9 @@ import {
 } from './actions'
 import { fitVisible } from './fit'
 import { setPauseOpen } from './pauseMenuState'
+import { selectionFacts } from './inspector/facts'
 import { registerShortcut, setHelpOpen } from './shortcuts'
+import { copyStyleFromSelection, hasStyle, pasteStyleToSelection } from './styleClipboard'
 
 /** The Electron File menu registers these accelerators. Handling them here as well would save twice. */
 function appMenuOwnsShortcut(): boolean {
@@ -85,6 +87,28 @@ registerShortcut({
   description: 'Paste items',
   when: () => hasItemClipboard(),
   run: () => void pasteClipboard(),
+})
+
+function selectionHasStyle(): boolean {
+  const state = useStore.getState()
+  const facts = selectionFacts(state.selection, state)
+  return facts.items.length + facts.walls.length > 0
+}
+
+registerShortcut({
+  id: 'copy-style',
+  keys: 'alt+c',
+  description: 'Copy style',
+  when: () => selectionHasStyle(),
+  run: () => void copyStyleFromSelection(),
+})
+
+registerShortcut({
+  id: 'paste-style',
+  keys: 'alt+v',
+  description: 'Paste style',
+  when: () => hasStyle(),
+  run: () => void pasteStyleToSelection(),
 })
 
 registerShortcut({

@@ -1,5 +1,8 @@
+import { useSyncExternalStore } from 'react'
+import { useTranslate } from '../../../i18n'
 import { selectActiveLevel, useStore } from '../../../store'
 import { MaterialPicker } from '../../MaterialPicker'
+import { copyStyleFromSelection, hasStyle, pasteStyleToSelection, subscribeStyle } from '../../styleClipboard'
 import { selectionFacts } from '../facts'
 import { LengthField, PercentField, patchLevel } from '../fields'
 import { MIN_WALL_LENGTH, setWallLength } from '../../../model/ops/sizes'
@@ -8,6 +11,8 @@ import { registerInspectorSection } from '../registry'
 import { T } from '../../../i18n/T'
 
 function WallSection() {
+  const tr = useTranslate()
+  const styleReady = useSyncExternalStore(subscribeStyle, hasStyle, hasStyle)
   const id = useStore((s) => s.selection[0] ?? '')
   const level = useStore(selectActiveLevel)
   const wall = level?.walls.find((item) => item.id === id)
@@ -72,6 +77,14 @@ function WallSection() {
           }
         />
       </label>
+      <div className="multi-actions">
+        <button type="button" onClick={() => copyStyleFromSelection()}>
+          {tr('Copy style')}
+        </button>
+        <button type="button" disabled={!styleReady} onClick={() => pasteStyleToSelection()}>
+          {tr('Paste style')}
+        </button>
+      </div>
       <PercentField
         label="Ivy left"
         value={wall.ivy?.left ?? 0}

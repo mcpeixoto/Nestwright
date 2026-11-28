@@ -955,6 +955,8 @@ export const pt: { [K in MessageKey]: string } = {
   'Origin Y': 'Origem Y',
   'Copy selected items': 'Copiar as peças selecionadas',
   'Paste items': 'Colar peças',
+  'Copy style': 'Copiar estilo',
+  'Paste style': 'Colar estilo',
   'Select all items': 'Selecionar todas as peças',
   '{count} items copied': '{count} peças copiadas',
   '{count} items pasted': '{count} peças coladas',

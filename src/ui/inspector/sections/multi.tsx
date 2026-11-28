@@ -1,5 +1,7 @@
+import { useSyncExternalStore } from 'react'
 import { useStore } from '../../../store'
 import { duplicateSelection, rotateSelectionQuarter } from '../../actions'
+import { hasStyle, pasteStyleToSelection, subscribeStyle } from '../../styleClipboard'
 import { selectionFacts } from '../facts'
 import { registerInspectorSection, type InspectorSectionProps } from '../registry'
 import { useTranslate } from '../../../i18n'
@@ -7,7 +9,9 @@ import { useTranslate } from '../../../i18n'
 function MultiSection({ selection, state }: InspectorSectionProps) {
   const tr = useTranslate()
   const count = useStore((s) => s.selection.length)
-  const items = selectionFacts(selection, state).items.length
+  const facts = selectionFacts(selection, state)
+  const items = facts.items.length
+  const styleReady = useSyncExternalStore(subscribeStyle, hasStyle, hasStyle)
   return (
     <div className="card-body">
       <p className="card-subtitle">{tr('{count} selected', { count })}</p>
@@ -23,6 +27,13 @@ function MultiSection({ selection, state }: InspectorSectionProps) {
             </button>
           </div>
         </>
+      )}
+      {items + facts.walls.length > 0 && (
+        <div className="multi-actions">
+          <button type="button" disabled={!styleReady} onClick={() => pasteStyleToSelection()}>
+            {tr('Paste style')}
+          </button>
+        </div>
       )}
     </div>
   )
