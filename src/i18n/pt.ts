@@ -1191,4 +1191,10 @@ export const pt: { [K in MessageKey]: string } = {
   'A plot needs at least 3 corners': 'Um lote precisa de pelo menos 3 cantos',
   'Double-click an edge to add a corner, a corner to remove it': 'Duplo clique numa aresta adiciona um canto; num canto, remove-o',
   'Dress room': 'Decorar divisão',
+  Slope: 'Declive',
+  'Gentle 5 %': 'Suave 5 %',
+  'Hill 12 %': 'Colina 12 %',
+  'Uphill direction': 'Direcção da subida',
+  'Apply slope': 'Aplicar declive',
+  'Platform: cut {cut} m³, fill {fill} m³': 'Plataforma: escavação {cut} m³, aterro {fill} m³',
 }
