@@ -344,6 +344,7 @@ export const en = {
   Flat: 'Flat',
   Shed: 'Shed',
   Gable: 'Gable',
+  'Cross Gable': 'Cross-gable',
   Hip: 'Hip',
   Mansard: 'Mansard',
   Dome: 'Dome',

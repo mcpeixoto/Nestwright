@@ -11,7 +11,7 @@ import { T } from '../../../i18n/T'
 import { useTranslate } from '../../../i18n'
 
 const STAIR_SHAPES: StairShape[] = ['straight', 'l-shape', 'u-shape', 'spiral']
-const ROOF_SHAPES: RoofShape[] = ['flat', 'shed', 'gable', 'hip', 'mansard', 'dome']
+const ROOF_SHAPES: RoofShape[] = ['flat', 'shed', 'gable', 'cross-gable', 'hip', 'mansard', 'dome']
 
 function StairSection({ selection }: InspectorSectionProps) {
   const tr = useTranslate()
