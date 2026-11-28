@@ -1111,5 +1111,6 @@ export const pt: { [K in MessageKey]: string } = {
   Garden: 'Jardim',
   'Close {name}': 'Fechar {name}',
   'Add level': 'Adicionar piso',
+  'Not enough room here': 'Não há espaço aqui',
   Snap: 'Ajuste',
 }

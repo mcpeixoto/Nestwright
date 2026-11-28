@@ -1108,6 +1108,7 @@ export const en = {
   Garden: 'Garden',
   'Close {name}': 'Close {name}',
   'Add level': 'Add level',
+  'Not enough room here': 'Not enough room here',
   Snap: 'Snap',
 } as const
 
