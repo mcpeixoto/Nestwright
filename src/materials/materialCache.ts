@@ -6,6 +6,8 @@ import { getPatternTextures } from './textures'
 import { reflectRoom } from '../view3d/lighting/reflectionProbe'
 import { attachFacadeWeathering } from './facadeWeathering'
 import { attachIndoorGrime } from './indoorGrime'
+import { antiTileNodes, baseSlots, baseSlotsOf } from './antiTile'
+import { materialColor, materialRoughness } from 'three/tsl'
 
 const cache = new Map<string, THREE.MeshStandardMaterial>()
 /** Cache key of every material this module handed out, so an outdoor twin can be found from a mesh. */
@@ -102,6 +104,8 @@ function interiorTwinOf(material: THREE.Material, twinKey: string): THREE.MeshSt
   cache.set(twinKey, twin)
   keys.set(twin, twinKey)
   const source = pbrSources.get(original)
+  // Slots go on before grime wraps the twin, so a later anti-tiled scan swaps in underneath it.
+  if (source?.def.antiTile) baseSlots(twin)
   if (source) requestPbr(twin, source)
   attachIndoorGrime(twin)
   return twin
@@ -120,6 +124,8 @@ function twinOf(material: THREE.Material, twinKey: string): THREE.MeshStandardMa
   keys.set(twin, twinKey)
   // A twin cloned before the scan arrived still has the procedural maps; give it its own swap.
   const source = pbrSources.get(original)
+  // Slots go on before facade or weather wrap the twin, so a later scan swaps in underneath them.
+  if (source?.def.antiTile) baseSlots(twin)
   if (source) requestPbr(twin, source)
   return twin
 }
@@ -138,7 +144,11 @@ const pbrSources = new WeakMap<THREE.Material, PbrSource>()
 const NO_SCAN = new Set(['glass', 'frosted-glass', 'mirror'])
 
 /** Node slots three's WebGPU build reads off a classic material when it converts it. */
-type NodeSlots = THREE.MeshStandardMaterial & { normalNode?: THREE.Node | null }
+type NodeSlots = THREE.MeshStandardMaterial & {
+  normalNode?: THREE.Node | null
+  colorNode?: THREE.Node | null
+  roughnessNode?: THREE.Node | null
+}
 
 /** Sheen tint for a fabric: its albedo lightened toward white, so the grazing rim reads as fibre. */
 export function sheenColorFor(color: THREE.Color): THREE.Color {
@@ -154,7 +164,9 @@ function swatchColour(def: MaterialDef | undefined, tint: string): THREE.Color {
 
 function mapSignature(mat: THREE.MeshStandardMaterial): string {
   const nodes = mat as NodeSlots
-  return [mat.map, mat.normalMap, nodes.normalNode, mat.roughnessMap, mat.metalnessMap, mat.aoMap, mat.bumpMap]
+  const slots = baseSlotsOf(mat)
+  const tiled = [slots && slots.color.target !== materialColor, slots && slots.roughness.target !== materialRoughness]
+  return [mat.map, mat.normalMap, nodes.normalNode, mat.roughnessMap, mat.metalnessMap, mat.aoMap, mat.bumpMap, nodes.colorNode, nodes.roughnessNode, ...tiled]
     .map((m) => (m ? 1 : 0))
     .join('')
 }
@@ -188,6 +200,18 @@ export function applyPbrMaps(mat: THREE.MeshStandardMaterial, source: PbrSource,
   mat.aoMap = maps.orm && scalars.aoMap ? maps.orm : null
   if (!mat.roughnessMap) mat.roughness = source.roughness
   if (!mat.metalnessMap) mat.metalness = source.metalness
+  if (source.def.antiTile) {
+    // Albedo, roughness and normal go through hex tiling; AO and metalness stay plain (metalness
+    // is 0 on these ids and AO tiling does not show).
+    const tiled = antiTileNodes(maps)
+    const slots = baseSlots(mat)
+    const ormRough = mat.roughnessMap ? tiled.roughness : null
+    mat.map = null
+    mat.roughnessMap = null
+    slots.color.target = tiled.color
+    slots.roughness.target = ormRough ?? materialRoughness
+    ;(mat as NodeSlots).normalNode = tiled.normal
+  }
   mat.userData = { ...mat.userData, scanned: maps.info.key }
   // Only a different set of maps needs a new program; the same set is a uniform update.
   if (mapSignature(mat) !== before) mat.needsUpdate = true

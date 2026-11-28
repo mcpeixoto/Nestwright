@@ -38,6 +38,11 @@ describe('scan geometry', () => {
     expect(packedNormalNode(null)).toBeNull()
   })
 
+  it('blends the shared detail normal into the scan normal', () => {
+    expect(packedNormalNode(new THREE.Texture(), 0.5, { detail: true })).not.toBeNull()
+    expect(packedNormalNode(null, 0.5, { detail: true })).toBeNull()
+  })
+
   it('flags compressed textures that are not whole 4×4 blocks', () => {
     const odd = new THREE.CompressedTexture([], 1022, 1024)
     const even = new THREE.CompressedTexture([], 1020, 1024)

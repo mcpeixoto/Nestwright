@@ -35,17 +35,22 @@ export interface MaterialDef {
   tileSize: number
   pattern: PatternSpec
   costPerM2?: number
+  /**
+   * Large uniform surfaces: sample the scan through hex-grid stochastic tiling so the scan's
+   * repeat does not show as a grid (see hexTileNode). Dielectric only: metalness stays plain.
+   */
+  antiTile?: boolean
 }
 
 export const MATERIALS: MaterialDef[] = [
-  { id: 'plaster-white', name: 'White plaster', category: 'Plaster', color: '#d5d2cb', roughness: 0.92, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#d8d5ce', '#c9c3b8'] }, costPerM2: 18 },
-  { id: 'plaster-warm', name: 'Warm plaster', category: 'Plaster', color: '#d4c4ae', roughness: 0.9, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#d8c9b4', '#c4b39c'] }, costPerM2: 18 },
+  { id: 'plaster-white', name: 'White plaster', category: 'Plaster', color: '#d5d2cb', roughness: 0.92, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#d8d5ce', '#c9c3b8'] }, costPerM2: 18, antiTile: true },
+  { id: 'plaster-warm', name: 'Warm plaster', category: 'Plaster', color: '#d4c4ae', roughness: 0.9, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#d8c9b4', '#c4b39c'] }, costPerM2: 18, antiTile: true },
   { id: 'paint-sage', name: 'Sage paint', category: 'Paint', color: '#b7c4ae', roughness: 0.55, metalness: 0, tileSize: 2, pattern: { kind: 'none' }, costPerM2: 12 },
   { id: 'paint-terracotta', name: 'Terracotta paint', category: 'Paint', color: '#c47a5a', roughness: 0.55, metalness: 0, tileSize: 2, pattern: { kind: 'none' }, costPerM2: 12 },
   { id: 'paint-navy', name: 'Navy paint', category: 'Paint', color: '#243044', roughness: 0.5, metalness: 0, tileSize: 2, pattern: { kind: 'none' }, costPerM2: 14 },
   { id: 'brick-red', name: 'Red brick', category: 'Masonry', color: '#8d4638', roughness: 0.86, metalness: 0, tileSize: 0.8, pattern: { kind: 'bricks', colors: ['#9a4e3c', '#7c3b2e'], grout: '#cbb7a2' }, costPerM2: 45 },
   { id: 'brick-white', name: 'White brick', category: 'Masonry', color: '#e4dcd2', roughness: 0.84, metalness: 0, tileSize: 0.8, pattern: { kind: 'bricks', colors: ['#efe6dc', '#d9cfc3'], grout: '#b7aa9c' }, costPerM2: 48 },
-  { id: 'concrete', name: 'Concrete', category: 'Masonry', color: '#b7b4ae', roughness: 0.95, metalness: 0, tileSize: 1.2, pattern: { kind: 'noise', colors: ['#c5c2bb', '#a8a49c'] }, costPerM2: 28 },
+  { id: 'concrete', name: 'Concrete', category: 'Masonry', color: '#b7b4ae', roughness: 0.95, metalness: 0, tileSize: 1.2, pattern: { kind: 'noise', colors: ['#c5c2bb', '#a8a49c'] }, costPerM2: 28, antiTile: true },
   { id: 'stone-slate', name: 'Slate', category: 'Stone', color: '#6e7270', roughness: 0.78, metalness: 0.02, tileSize: 0.9, pattern: { kind: 'tiles', colors: ['#7b807c', '#5c6160'], grout: '#3e4240' }, costPerM2: 70 },
   { id: 'oak-planks', name: 'Oak planks', category: 'Wood', color: '#c4a574', roughness: 0.62, metalness: 0, tileSize: 1.2, pattern: { kind: 'planks', colors: ['#d2b48a', '#b8956a', '#a78458'] }, costPerM2: 55 },
   { id: 'walnut-planks', name: 'Walnut planks', category: 'Wood', color: '#6b4a33', roughness: 0.58, metalness: 0, tileSize: 1.2, pattern: { kind: 'planks', colors: ['#7a5538', '#5c3d28', '#4a301f'] }, costPerM2: 72 },
@@ -69,11 +74,11 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'wood-cladding', name: 'Wood cladding', category: 'Wood', color: '#b08968', roughness: 0.7, metalness: 0, tileSize: 1, pattern: { kind: 'planks', colors: ['#c29a74', '#9a7450', '#d0ae86'] }, costPerM2: 50 },
   { id: 'wallpaper-floral', name: 'Floral wallpaper', category: 'Paper', color: '#f3e6d8', roughness: 0.8, metalness: 0, tileSize: 0.6, pattern: { kind: 'floral', colors: ['#f7efe4', '#c47a5a', '#3d6b66', '#e8b86d'] }, costPerM2: 22 },
   { id: 'wallpaper-stripes', name: 'Striped wallpaper', category: 'Paper', color: '#efe6d4', roughness: 0.78, metalness: 0, tileSize: 0.5, pattern: { kind: 'stripes', colors: ['#f4ecdf', '#d7c4a4'] }, costPerM2: 20 },
-  { id: 'plaster-pink', name: 'Pink plaster', category: 'Plaster', color: '#d4bfb6', roughness: 0.9, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#d8c8c0', '#c9b0a6'] }, costPerM2: 18 },
+  { id: 'plaster-pink', name: 'Pink plaster', category: 'Plaster', color: '#d4bfb6', roughness: 0.9, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#d8c8c0', '#c9b0a6'] }, costPerM2: 18, antiTile: true },
   { id: 'paint-ochre', name: 'Ochre paint', category: 'Paint', color: '#c8923a', roughness: 0.55, metalness: 0, tileSize: 2, pattern: { kind: 'noise', colors: ['#d4a24a', '#b07e2c'] }, costPerM2: 12 },
   { id: 'paint-charcoal', name: 'Charcoal paint', category: 'Paint', color: '#2c2e31', roughness: 0.5, metalness: 0, tileSize: 2, pattern: { kind: 'noise', colors: ['#3a3d41', '#232528'] }, costPerM2: 14 },
   { id: 'wood-cladding-dark', name: 'Dark cladding', category: 'Wood', color: '#4a3428', roughness: 0.68, metalness: 0, tileSize: 1, pattern: { kind: 'planks', colors: ['#5c4032', '#3a281e', '#6b4b38'] }, costPerM2: 54 },
-  { id: 'polished-concrete', name: 'Polished concrete', category: 'Masonry', color: '#c5c2bb', roughness: 0.28, metalness: 0.04, tileSize: 1.4, pattern: { kind: 'noise', colors: ['#d0cdc6', '#b3b0a8'] }, costPerM2: 48 },
+  { id: 'polished-concrete', name: 'Polished concrete', category: 'Masonry', color: '#c5c2bb', roughness: 0.28, metalness: 0, tileSize: 1.4, pattern: { kind: 'noise', colors: ['#d0cdc6', '#b3b0a8'] }, costPerM2: 48, antiTile: true },
   { id: 'cork', name: 'Cork', category: 'Wood', color: '#c4a06a', roughness: 0.86, metalness: 0, tileSize: 0.5, pattern: { kind: 'noise', colors: ['#d2b07a', '#a8844e', '#e0c48e'] }, costPerM2: 36 },
   { id: 'tile-zellige-green', name: 'Green zellige', category: 'Tile', color: '#2f6d5d', roughness: 0.34, metalness: 0, tileSize: 0.4, pattern: { kind: 'hex', colors: ['#3d7d6a', '#24584c', '#4e9480'], grout: '#e6dcc8' }, costPerM2: 78 },
   { id: 'tile-checker', name: 'Checker tile', category: 'Tile', color: '#e7e2d8', roughness: 0.32, metalness: 0, tileSize: 0.5, pattern: { kind: 'checker', colors: ['#f4f0e8', '#2a2c2e'], grout: '#cfc6b8' }, costPerM2: 42 },
@@ -91,8 +96,8 @@ export const MATERIALS: MaterialDef[] = [
   // fallback drawn when no pack is installed.
   { id: 'terrazzo-cream', name: 'Cream terrazzo', category: 'Tile', color: '#e5dccd', roughness: 0.3, metalness: 0, tileSize: 1, pattern: { kind: 'terrazzo', colors: ['#ebe3d5', '#b9a58a', '#8d8274', '#f4efe6'] }, costPerM2: 95 },
   { id: 'terrazzo-grey', name: 'Grey terrazzo', category: 'Tile', color: '#b9b6b0', roughness: 0.3, metalness: 0, tileSize: 1, pattern: { kind: 'terrazzo', colors: ['#c1beb8', '#7d7a75', '#e4e1db', '#55524e'] }, costPerM2: 92 },
-  { id: 'microcement', name: 'Microcement', category: 'Masonry', color: '#bdb8af', roughness: 0.5, metalness: 0, tileSize: 1.4, pattern: { kind: 'noise', colors: ['#c6c1b8', '#aea99f'] }, costPerM2: 65 },
-  { id: 'microcement-dark', name: 'Dark microcement', category: 'Masonry', color: '#6e6c69', roughness: 0.5, metalness: 0, tileSize: 1.4, pattern: { kind: 'noise', colors: ['#7a7875', '#5e5c59'] }, costPerM2: 68 },
+  { id: 'microcement', name: 'Microcement', category: 'Masonry', color: '#bdb8af', roughness: 0.5, metalness: 0, tileSize: 1.4, pattern: { kind: 'noise', colors: ['#c6c1b8', '#aea99f'] }, costPerM2: 65, antiTile: true },
+  { id: 'microcement-dark', name: 'Dark microcement', category: 'Masonry', color: '#6e6c69', roughness: 0.5, metalness: 0, tileSize: 1.4, pattern: { kind: 'noise', colors: ['#7a7875', '#5e5c59'] }, costPerM2: 68, antiTile: true },
   { id: 'stacked-stone-cladding', name: 'Stacked stone cladding', category: 'Stone', color: '#9a9189', roughness: 0.88, metalness: 0, tileSize: 2, pattern: { kind: 'bricks', colors: ['#a59c93', '#857c74', '#b3aaa0'], grout: '#5f5852' }, costPerM2: 85 },
   { id: 'oak-wide-plank', name: 'Wide plank oak', category: 'Wood', color: '#bf9d6e', roughness: 0.6, metalness: 0, tileSize: 1.98, pattern: { kind: 'planks', colors: ['#c9a87a', '#b08e60', '#c19f70'] }, costPerM2: 78 },
   { id: 'oak-whitewashed', name: 'Whitewashed oak', category: 'Wood', color: '#d8cfc0', roughness: 0.65, metalness: 0, tileSize: 1.8, pattern: { kind: 'planks', colors: ['#e0d8ca', '#cbc1b0', '#d6ccbc'] }, costPerM2: 70 },
@@ -130,8 +135,8 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'decking', name: 'Timber decking', category: 'Wood', color: '#8a6a4a', roughness: 0.75, metalness: 0, tileSize: 2.4, pattern: { kind: 'planks', colors: ['#957454', '#7c5e40', '#8e6e4d'] }, costPerM2: 64 },
   { id: 'gravel-grey', name: 'Grey gravel', category: 'Ground', color: '#8e8b86', roughness: 0.98, metalness: 0, tileSize: 1.5, pattern: { kind: 'terrazzo', colors: ['#9a9792', '#77746f', '#aaa7a2', '#62605c'] }, costPerM2: 14 },
   { id: 'bark-mulch', name: 'Bark mulch', category: 'Ground', color: '#5c3f2a', roughness: 1, metalness: 0, tileSize: 2, pattern: { kind: 'noise', colors: ['#694a33', '#4a3221', '#7a573c'] }, costPerM2: 9 },
-  { id: 'render-stucco', name: 'White render', category: 'Plaster', color: '#e6e2da', roughness: 0.9, metalness: 0, tileSize: 2, pattern: { kind: 'noise', colors: ['#ebe7df', '#d8d4cc'] }, costPerM2: 26 },
-  { id: 'lime-plaster', name: 'Lime plaster', category: 'Plaster', color: '#d9cfbf', roughness: 0.95, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#e0d7c8', '#c9bfae'] }, costPerM2: 30 },
+  { id: 'render-stucco', name: 'White render', category: 'Plaster', color: '#e6e2da', roughness: 0.9, metalness: 0, tileSize: 2, pattern: { kind: 'noise', colors: ['#ebe7df', '#d8d4cc'] }, costPerM2: 26, antiTile: true },
+  { id: 'lime-plaster', name: 'Lime plaster', category: 'Plaster', color: '#d9cfbf', roughness: 0.95, metalness: 0, tileSize: 1.5, pattern: { kind: 'noise', colors: ['#e0d7c8', '#c9bfae'] }, costPerM2: 30, antiTile: true },
   { id: 'timber-cladding-vertical', name: 'Timber siding', category: 'Wood', color: '#9c7650', roughness: 0.7, metalness: 0, tileSize: 1, pattern: { kind: 'planks', colors: ['#a7805a', '#8c6845', '#a07a54'] }, costPerM2: 56 },
   { id: 'slate-roof', name: 'Slate roof', category: 'Roof', color: '#4b5052', roughness: 0.7, metalness: 0.03, tileSize: 1.5, pattern: { kind: 'courses', colors: ['#54595b', '#404547'], grout: '#2a2e30' }, costPerM2: 78 },
   { id: 'clay-roof-terracotta', name: 'Terracotta roof', category: 'Roof', color: '#b0583a', roughness: 0.85, metalness: 0, tileSize: 2.6, pattern: { kind: 'courses', colors: ['#bb6040', '#9c4a30'], grout: '#66322a' }, costPerM2: 44 },
